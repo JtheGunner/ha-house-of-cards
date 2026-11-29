@@ -89,6 +89,10 @@ export function parseColumnFormat(value: unknown): ColumnFormat | undefined {
   }
 }
 
+/** An ISO-8601 date or timestamp; `Date.parse` alone also accepts text such as "Release 1". */
+const ISO_DATE =
+  /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+
 /** The formatted text, or `undefined` when the value does not fit the format. */
 export function formatValue(
   format: ColumnFormat,
@@ -110,7 +114,9 @@ export function formatValue(
       }).format(value);
     }
     case "date": {
-      if (typeof raw !== "string" || parseNumber(raw) !== null) return undefined;
+      if (typeof raw !== "string" || parseNumber(raw) !== null || !ISO_DATE.test(raw)) {
+        return undefined;
+      }
       const time = Date.parse(raw);
       if (Number.isNaN(time)) return undefined;
       switch (format.style ?? "short") {

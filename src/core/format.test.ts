@@ -137,4 +137,18 @@ describe("formatValue", () => {
     expect(formatValue(format, 5, "en", now)).toBeUndefined();
     expect(formatValue(format, "3", "en", now)).toBeUndefined();
   });
+  it("rejects text that Date.parse would read leniently", () => {
+    for (const style of ["short", "long", "relative"]) {
+      const format = parseColumnFormat({ type: "date", style })!;
+      for (const text of ["1.2.3", "Release 1", "Version 3"]) {
+        expect(formatValue(format, text, "en", now)).toBeUndefined();
+      }
+    }
+  });
+  it("accepts an ISO date and an ISO timestamp", () => {
+    const format = parseColumnFormat({ type: "date" })!;
+    expect(formatValue(format, "2026-11-24", "en", now)).toBeDefined();
+    expect(formatValue(format, "2026-11-24T12:00:00+01:00", "en", now)).toBeDefined();
+    expect(formatValue(format, "2026-11-24 12:00:00.123Z", "en", now)).toBeDefined();
+  });
 });

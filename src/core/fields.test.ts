@@ -280,6 +280,15 @@ describe("buildFieldViews with a column format", () => {
     expect(view).toEqual(plain);
   });
 
+  it("falls back to the plain value when the text is not an ISO date", () => {
+    const plain = views([entity("x", "ok", { name: "Release 1" })], ["x:name"])[0];
+    const [view] = views(
+      [entity("x", "ok", { name: "Release 1" })],
+      [{ key: "x", attribute: "name", format: { type: "date", style: "short" } }],
+    );
+    expect(view).toEqual(plain);
+  });
+
   it("ignores a malformed format and still drops unknown states", () => {
     const plain = views([entity("stars", "1234")], ["stars"])[0];
     const [bad] = views(
