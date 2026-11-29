@@ -1,4 +1,14 @@
-import { formatCount, isMissing, parseNumber, trend, type Trend } from "./format";
+import type { CardAction } from "./actions";
+import {
+  formatCount,
+  formatValue,
+  isMissing,
+  parseColumnFormat,
+  parseNumber,
+  trend,
+  type ColumnFormat,
+  type Trend,
+} from "./format";
 import { t, type LocaleKey } from "./i18n";
 import type { ResolvedEntities } from "./resolver";
 import type { HassEntityState, HomeAssistant } from "./types";
@@ -16,6 +26,12 @@ export interface FieldSpec {
   align?: "left" | "center" | "right";
   /** Colour of the column title in tables: a colour name or any CSS colour. */
   title_color?: string;
+  /** How the value is written: number decimals, grouping and unit, plain text, or a date style. */
+  format?: ColumnFormat;
+  /** Action when a cell of this column is tapped. */
+  tap_action?: CardAction;
+  /** Action when a cell of this column is held. */
+  hold_action?: CardAction;
 }
 
 export type FieldConfig = string | FieldSpec;
@@ -36,6 +52,8 @@ export interface FieldView {
   attribute?: string;
   tone?: Tone;
   trend?: Trend;
+  /** True when a `text` format was applied, so the value is shown as plain text. */
+  textual?: boolean;
 }
 
 const KNOWN_LABELS: Record<string, LocaleKey> = {
@@ -236,6 +254,13 @@ export function buildFieldViews(
       raw = parseNumber(stateObj.state) ?? stateObj.state;
     }
 
+    const format = parseColumnFormat(spec.format);
+    const formattedText = format ? formatValue(format, raw, hass.locale.language) : undefined;
+    if (format && formattedText !== undefined) {
+      formatted = { ...formatted, value: formattedText };
+      if (format.type === "number" && format.unit) formatted.unit = format.unit;
+    }
+
     const tone = spec.attribute ? undefined : toneOf(spec.key, stateObj.state);
     const label =
       spec.name ??
@@ -259,6 +284,7 @@ export function buildFieldViews(
       stateObj,
     };
     if (spec.icon) view.icon = spec.icon;
+    if (format?.type === "text" && formattedText !== undefined) view.textual = true;
     if (spec.attribute) view.attribute = spec.attribute;
     if (tone) view.tone = tone;
     if (trendState !== undefined) view.trend = trend(parseNumber(trendState));

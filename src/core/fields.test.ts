@@ -29,6 +29,16 @@ describe("parseField", () => {
     expect(parseField("latest_release:url")).toEqual({ key: "latest_release", attribute: "url" });
     expect(parseField({ key: "stars", name: "Sterne" })).toEqual({ key: "stars", name: "Sterne" });
   });
+
+  it("keeps format and actions when it splits a key with attribute", () => {
+    const spec: FieldSpec = {
+      key: "stars:attr",
+      format: { type: "number", decimals: 2 },
+      tap_action: { action: "more-info" },
+      hold_action: { action: "none" },
+    };
+    expect(parseField(spec)).toEqual({ ...spec, key: "stars", attribute: "attr" });
+  });
 });
 
 describe("buildFieldViews", () => {
@@ -178,6 +188,114 @@ describe("buildFieldViews", () => {
     expect(views([entity("stars", "1")], [{ key: "stars", icon: "mdi:star" }])[0]?.icon).toBe(
       "mdi:star",
     );
+  });
+});
+
+describe("buildFieldViews with a column format", () => {
+  const number = (decimals: number, extra = {}) => ({ type: "number", decimals, ...extra });
+
+  it("formats an entity number and keeps its unit and raw value", () => {
+    const [view] = views(
+      [entity("stars", "12.3456", { unit_of_measurement: "d" })],
+      [{ key: "stars", format: number(1) as FieldSpec["format"] }],
+    );
+    expect(view?.value).toBe("12.3");
+    expect(view?.unit).toBe("d");
+    expect(view?.raw).toBe(12.3456);
+    expect(view?.textual).toBeUndefined();
+  });
+
+  it("replaces the abbreviation of a unitless count by the formatted number", () => {
+    const [view] = views(
+      [entity("stars", "1234")],
+      [{ key: "stars", format: { type: "number", grouping: true } }],
+    );
+    expect(view?.value).toBe("1,234");
+    expect(view?.unit).toBeUndefined();
+  });
+
+  it("lets the number format override the unit", () => {
+    const [view] = views(
+      [entity("stars", "5", { unit_of_measurement: "d" })],
+      [{ key: "stars", format: { type: "number", unit: "days" } }],
+    );
+    expect(view?.unit).toBe("days");
+  });
+
+  it("sets the unit of a number format on a unitless entity", () => {
+    const [view] = views(
+      [entity("stars", "5")],
+      [{ key: "stars", format: { type: "number", unit: "x" } }],
+    );
+    expect(view?.value).toBe("5");
+    expect(view?.unit).toBe("x");
+  });
+
+  it("formats an attribute number", () => {
+    const [view] = views(
+      [entity("x", "ok", { n: 1500.456 })],
+      [{ key: "x", attribute: "n", format: number(2) as FieldSpec["format"] }],
+    );
+    expect(view?.value).toBe("1500.46");
+    expect(view?.raw).toBe(1500.456);
+  });
+
+  it("shows text format plainly and marks the view textual", () => {
+    const [attribute, entityView] = views(
+      [entity("x", "1500", { n: 1500 })],
+      [
+        { key: "x", attribute: "n", format: { type: "text" } },
+        { key: "x", format: { type: "text" } },
+      ],
+    );
+    expect(attribute?.value).toBe("1500");
+    expect(attribute?.textual).toBe(true);
+    expect(entityView?.value).toBe("1500");
+    expect(entityView?.textual).toBe(true);
+    expect(entityView?.raw).toBe(1500);
+  });
+
+  it("formats dates in the requested style", () => {
+    const iso = "2024-03-05T14:30:00Z";
+    const [short, long] = views(
+      [entity("latest_release", "ok", { published: iso })],
+      [
+        { key: "latest_release", attribute: "published", format: { type: "date", style: "short" } },
+        { key: "latest_release", attribute: "published", format: { type: "date", style: "long" } },
+      ],
+    );
+    expect(short?.value).toBe(
+      new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(Date.parse(iso)),
+    );
+    expect(long?.value).toContain("March");
+    expect(short?.raw).toBe(iso);
+  });
+
+  it("falls back to the plain value when the text does not fit the format", () => {
+    const plain = views([entity("x", "ok", { name: "v1" })], ["x:name"])[0];
+    const [view] = views(
+      [entity("x", "ok", { name: "v1" })],
+      [{ key: "x", attribute: "name", format: number(2) as FieldSpec["format"] }],
+    );
+    expect(view).toEqual(plain);
+  });
+
+  it("ignores a malformed format and still drops unknown states", () => {
+    const plain = views([entity("stars", "1234")], ["stars"])[0];
+    const [bad] = views(
+      [entity("stars", "1234")],
+      [{ key: "stars", format: { type: "bogus" } as unknown as FieldSpec["format"] }],
+    );
+    expect(bad).toEqual(plain);
+    expect(
+      views([entity("stars", "unknown")], [{ key: "stars", format: { type: "text" } }]),
+    ).toEqual([]);
+  });
+
+  it("builds identical views without a format", () => {
+    const [view] = views([entity("stars", "1234")], [{ key: "stars" }]);
+    expect(view?.value).toBe("1.2k");
+    expect(view).not.toHaveProperty("textual");
   });
 });
 
