@@ -786,4 +786,36 @@ describe("hoc-devices-card cell formats and actions", () => {
     expect(names).toEqual(["charlie", "bravo", "alpha"]);
     expect(cellOf(root, "charlie", 0).textContent).toContain("30.0");
   });
+
+  it("uses the latest column actions after the config changes", async () => {
+    vi.useFakeTimers();
+    try {
+      const { root } = await mount(REPOS, {
+        columns: [{ key: "stars", hold_action: { action: "fire-dom-event", tag: "old" } }],
+      });
+      const card = root.host as DevicesCard;
+      card.setConfig({
+        type: "custom:hoc-devices-card",
+        platform: P,
+        columns: [
+          {
+            key: "stars",
+            tap_action: { action: "more-info", entity: "commits_this_month" },
+            hold_action: { action: "fire-dom-event", tag: "held" },
+          },
+        ],
+      } as never);
+      await card.updateComplete;
+      const taps = collect(root, "hass-more-info");
+      const holds = collect(root, "ll-custom");
+      press(wrapper(cellOf(root, "bravo", 0)), 500);
+      expect(holds.map((event) => event.detail.tag)).toEqual(["held"]);
+      wrapper(cellOf(root, "bravo", 0)).click();
+      expect(taps.map((event) => event.detail)).toEqual([
+        { entityId: "sensor.github_pulse_r1_commits_this_month" },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

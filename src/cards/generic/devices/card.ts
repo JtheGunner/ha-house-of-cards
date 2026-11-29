@@ -246,6 +246,8 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
 
   /** One tracker per cell (device and column), kept across renders like the name's. */
   private readonly cellTrackers = new Map<string, GestureTracker>();
+  /** The latest spec of every cell, read when its gesture fires. */
+  private readonly cellSpecs = new Map<string, FieldSpec>();
 
   private run(deviceId: string, action: CardAction | undefined): void {
     const target = this.targets.get(deviceId);
@@ -275,15 +277,20 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
 
   private cellTracker(deviceId: string, spec: FieldSpec): GestureTracker {
     const key = `${deviceId}\u0000${fieldId(spec)}`;
+    // Refreshed on every render, so a gesture runs the column's current actions, not the first render's.
+    this.cellSpecs.set(key, spec);
     let tracker = this.cellTrackers.get(key);
     if (!tracker) {
-      const run = (action: CardAction | undefined): void => {
-        const context = this.cellContext(deviceId, spec, action);
+      const run = (pick: (current: FieldSpec) => CardAction | undefined): void => {
+        const current = this.cellSpecs.get(key);
+        if (!current) return;
+        const action = pick(current);
+        const context = this.cellContext(deviceId, current, action);
         if (context) runAction(this, action, context);
       };
       tracker = new GestureTracker(
-        () => run(effectiveCellTap(spec)),
-        () => run(spec.hold_action),
+        () => run(effectiveCellTap),
+        () => run((current) => current.hold_action),
       );
       this.cellTrackers.set(key, tracker);
     }
