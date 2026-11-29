@@ -15,6 +15,7 @@ import type { DevicesConfig } from "./card";
 
 export class DevicesEditor extends HocBaseEditor<DevicesConfig> {
   protected override fieldListNames = ["columns"];
+  protected override columnListNames = ["columns"];
   protected override ruleListNames = ["status"];
   protected override linkNames = ["link"];
   protected override actionNames = ["tap_action", "hold_action"];

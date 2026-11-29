@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, relativeTime, trend } from "./format";
+import { formatCount, formatValue, parseColumnFormat, relativeTime, trend } from "./format";
 
 describe("trend", () => {
   it("is flat at exactly 1 and -1", () => {
@@ -39,5 +39,116 @@ describe("relativeTime", () => {
   });
   it("returns an em dash for an invalid date", () => {
     expect(relativeTime("garbage", now, "en")).toBe("—");
+  });
+});
+
+describe("parseColumnFormat", () => {
+  it("applies defaults for a number format", () => {
+    expect(parseColumnFormat({ type: "number" })).toEqual({
+      type: "number",
+      decimals: 0,
+      grouping: false,
+    });
+  });
+  it("keeps valid number options and drops other keys", () => {
+    expect(
+      parseColumnFormat({ type: "number", decimals: 2, grouping: true, unit: "kWh", extra: 1 }),
+    ).toEqual({ type: "number", decimals: 2, grouping: true, unit: "kWh" });
+  });
+  it("clamps decimals to 0-10 and rounds to an integer", () => {
+    expect(parseColumnFormat({ type: "number", decimals: 99 })).toMatchObject({ decimals: 10 });
+    expect(parseColumnFormat({ type: "number", decimals: -3 })).toMatchObject({ decimals: 0 });
+    expect(parseColumnFormat({ type: "number", decimals: 2.6 })).toMatchObject({ decimals: 3 });
+    expect(parseColumnFormat({ type: "number", decimals: "x" })).toMatchObject({ decimals: 0 });
+  });
+  it("ignores an empty or non-string unit and a non-boolean grouping", () => {
+    expect(parseColumnFormat({ type: "number", unit: "", grouping: "yes" })).toEqual({
+      type: "number",
+      decimals: 0,
+      grouping: false,
+    });
+    expect(parseColumnFormat({ type: "number", unit: 5 })).not.toHaveProperty("unit");
+  });
+  it("parses text and date formats", () => {
+    expect(parseColumnFormat({ type: "text", decimals: 2 })).toEqual({ type: "text" });
+    expect(parseColumnFormat({ type: "date" })).toEqual({ type: "date", style: "short" });
+    expect(parseColumnFormat({ type: "date", style: "relative" })).toEqual({
+      type: "date",
+      style: "relative",
+    });
+    expect(parseColumnFormat({ type: "date", style: "weird" })).toEqual({
+      type: "date",
+      style: "short",
+    });
+  });
+  it("rejects malformed input", () => {
+    for (const value of [undefined, null, "number", 3, [], {}, { type: "bogus" }, { type: 1 }]) {
+      expect(parseColumnFormat(value)).toBeUndefined();
+    }
+  });
+});
+
+describe("formatValue", () => {
+  const now = new Date("2026-11-27T12:00:00Z");
+  const number = (options: object = {}) => parseColumnFormat({ type: "number", ...options })!;
+
+  it("formats decimals per language", () => {
+    expect(formatValue(number({ decimals: 2 }), 3, "en")).toBe("3.00");
+    expect(formatValue(number({ decimals: 2 }), 3, "de")).toBe("3,00");
+  });
+  it("rounds with the default of zero decimals", () => {
+    expect(formatValue(number(), 2.6, "en")).toBe("3");
+  });
+  it("groups thousands only when asked", () => {
+    expect(formatValue(number({ grouping: true }), 1234567, "en")).toBe("1,234,567");
+    expect(formatValue(number(), 1234567, "en")).toBe("1234567");
+  });
+  it("accepts numeric strings and rejects other text", () => {
+    expect(formatValue(number({ decimals: 1 }), "3", "en")).toBe("3.0");
+    expect(formatValue(number(), "abc", "en")).toBeUndefined();
+    expect(formatValue(number(), "", "en")).toBeUndefined();
+  });
+  it("renders text without grouping or abbreviation", () => {
+    const text = parseColumnFormat({ type: "text" })!;
+    expect(formatValue(text, 12345, "en")).toBe("12345");
+    expect(formatValue(text, "hello", "en")).toBe("hello");
+  });
+  it("formats dates in each style", () => {
+    const iso = "2026-11-24T12:00:00Z";
+    const date = (style: string) => parseColumnFormat({ type: "date", style })!;
+    expect(formatValue(date("short"), iso, "en", now)).toBe(
+      new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(iso)),
+    );
+    expect(formatValue(date("long"), iso, "en", now)).toBe(
+      new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "short" }).format(
+        new Date(iso),
+      ),
+    );
+    expect(formatValue(date("relative"), iso, "en", now)).toBe("3 days ago");
+    expect(formatValue(date("relative"), iso, "de", now)).toBe("vor 3 Tagen");
+  });
+  it("defaults now to the current time for relative dates", () => {
+    const format = parseColumnFormat({ type: "date", style: "relative" })!;
+    expect(formatValue(format, new Date().toISOString(), "en")).toBe("now");
+  });
+  it("gives undefined for values that are not dates", () => {
+    const format = parseColumnFormat({ type: "date" })!;
+    expect(formatValue(format, "garbage", "en", now)).toBeUndefined();
+    expect(formatValue(format, 5, "en", now)).toBeUndefined();
+    expect(formatValue(format, "3", "en", now)).toBeUndefined();
+  });
+  it("rejects text that Date.parse would read leniently", () => {
+    for (const style of ["short", "long", "relative"]) {
+      const format = parseColumnFormat({ type: "date", style })!;
+      for (const text of ["1.2.3", "Release 1", "Version 3"]) {
+        expect(formatValue(format, text, "en", now)).toBeUndefined();
+      }
+    }
+  });
+  it("accepts an ISO date and an ISO timestamp", () => {
+    const format = parseColumnFormat({ type: "date" })!;
+    expect(formatValue(format, "2026-11-24", "en", now)).toBeDefined();
+    expect(formatValue(format, "2026-11-24T12:00:00+01:00", "en", now)).toBeDefined();
+    expect(formatValue(format, "2026-11-24 12:00:00.123Z", "en", now)).toBeDefined();
   });
 });

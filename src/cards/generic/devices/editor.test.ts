@@ -211,3 +211,238 @@ describe("hoc-devices-card-editor", () => {
     });
   });
 });
+
+describe("hoc-devices-card-editor column format and cell actions", () => {
+  async function mountColumns(columns: unknown[]) {
+    const editor = document.createElement("hoc-devices-card-editor") as DevicesEditor;
+    editor.hass = fixtureHass({
+      devices: [{ id: "a", name: "alpha" }],
+      entities: [{ platform: "github_pulse", deviceId: "a", translationKey: "stars", state: "1" }],
+    });
+    editor.setConfig({ type: "custom:hoc-devices-card", devices: ["a"], columns } as never);
+    const received: Record<string, unknown>[] = [];
+    editor.addEventListener("config-changed", (e: Event) =>
+      received.push((e as CustomEvent).detail.config),
+    );
+    document.body.append(editor);
+    await editor.updateComplete;
+    const form = editor.shadowRoot?.querySelector("ha-form") as unknown as {
+      data: { columns: Record<string, unknown>[] };
+      schema: SchemaEntry[];
+    } & HTMLElement;
+    const change = (next: Record<string, unknown>[]) =>
+      form.dispatchEvent(
+        new CustomEvent("value-changed", { detail: { value: { columns: next } } }),
+      );
+    return { form, received, change };
+  }
+
+  it("flattens format and actions into form keys on load", async () => {
+    const { form } = await mountColumns([
+      {
+        key: "stars",
+        format: { type: "number", decimals: 2, grouping: true, unit: "k" },
+        tap_action: { action: "more-info" },
+        hold_action: { action: "none" },
+      },
+      { key: "created", format: { type: "date", style: "long" } },
+      { key: "plain" },
+    ]);
+    expect(form.data.columns).toEqual([
+      {
+        key: "stars",
+        format_type: "number",
+        format_decimals: 2,
+        format_grouping: true,
+        format_unit: "k",
+        tap_action: "more-info",
+        hold_action: "none",
+      },
+      {
+        key: "created",
+        format_type: "date",
+        format_style: "long",
+        tap_action: "default",
+        hold_action: "default",
+      },
+      { key: "plain", format_type: "none", tap_action: "default", hold_action: "default" },
+    ]);
+  });
+
+  it("nests the form keys into the config", async () => {
+    const { change, received } = await mountColumns([{ key: "stars" }]);
+    change([
+      {
+        key: "stars",
+        format_type: "number",
+        format_decimals: 1,
+        format_grouping: true,
+        format_unit: "",
+        format_style: "long",
+        tap_action: "more-info",
+        hold_action: "none",
+      },
+    ]);
+    expect(received[0]?.columns).toEqual([
+      {
+        key: "stars",
+        format: { type: "number", decimals: 1, grouping: true },
+        tap_action: { action: "more-info" },
+        hold_action: { action: "none" },
+      },
+    ]);
+  });
+
+  it("removes format and actions that are set to none or default", async () => {
+    const { change, received } = await mountColumns([
+      { key: "stars", format: { type: "text" }, tap_action: { action: "more-info" } },
+    ]);
+    change([{ key: "stars", format_type: "none", tap_action: "default", hold_action: "default" }]);
+    expect(received[0]?.columns).toEqual([{ key: "stars" }]);
+  });
+
+  it("keeps the keys of the chosen type only", async () => {
+    const { change, received } = await mountColumns([{ key: "created" }]);
+    change([{ key: "created", format_type: "date", format_style: "relative", format_decimals: 3 }]);
+    expect(received[0]?.columns).toEqual([
+      { key: "created", format: { type: "date", style: "relative" } },
+    ]);
+  });
+
+  it("keeps a YAML action object and unrelated format keys on other edits", async () => {
+    const tap = { action: "fire-dom-event", browser_mod: { service: "browser_mod.popup" } };
+    const format = { type: "number", decimals: 1, custom: "kept" };
+    const { change, received } = await mountColumns([
+      { key: "stars", format, tap_action: tap },
+      { key: "other", name: "Other" },
+    ]);
+    change([
+      {
+        key: "stars",
+        name: "Stars",
+        format_type: "number",
+        format_decimals: 1,
+        tap_action: "fire-dom-event",
+        hold_action: "default",
+      },
+      { key: "other", name: "Other" },
+    ]);
+    expect(received[0]?.columns).toEqual([
+      { key: "stars", name: "Stars", format, tap_action: tap },
+      { key: "other", name: "Other" },
+    ]);
+  });
+
+  describe("matching a column to its previous entry", () => {
+    const popup = (name: string) => ({
+      action: "fire-dom-event",
+      browser_mod: { service: "browser_mod.popup", data: { title: name } },
+    });
+    const form = (key: string, extra: Record<string, unknown> = {}) => ({
+      key,
+      format_type: "none",
+      tap_action: "default",
+      hold_action: "default",
+      ...extra,
+    });
+
+    it("keeps the details of the remaining column when the first one is deleted", async () => {
+      const { change, received } = await mountColumns([
+        { key: "a", tap_action: popup("A") },
+        { key: "b", tap_action: popup("B") },
+      ]);
+      change([form("b", { tap_action: "fire-dom-event" })]);
+      expect(received[0]?.columns).toEqual([{ key: "b", tap_action: popup("B") }]);
+    });
+
+    it("does not drop details when the previous column had another action kind", async () => {
+      const { change, received } = await mountColumns([
+        { key: "a", tap_action: { action: "more-info", entity: "x" } },
+        { key: "b", tap_action: popup("B") },
+      ]);
+      change([form("b", { tap_action: "fire-dom-event" })]);
+      expect(received[0]?.columns).toEqual([{ key: "b", tap_action: popup("B") }]);
+    });
+
+    it("keeps format keys only YAML knows on the right column after a delete", async () => {
+      const { change, received } = await mountColumns([
+        { key: "a", format: { type: "number", custom: "A" } },
+        { key: "b", format: { type: "number", custom: "B" } },
+      ]);
+      change([form("b", { format_type: "number" })]);
+      expect(received[0]?.columns).toEqual([{ key: "b", format: { type: "number", custom: "B" } }]);
+    });
+
+    it("follows the columns when they are reordered", async () => {
+      const { change, received } = await mountColumns([
+        { key: "a", tap_action: popup("A") },
+        { key: "b:attr", tap_action: popup("B") },
+      ]);
+      change([
+        form("b:attr", { tap_action: "fire-dom-event" }),
+        form("a", { tap_action: "fire-dom-event" }),
+      ]);
+      expect(received[0]?.columns).toEqual([
+        { key: "b:attr", tap_action: popup("B") },
+        { key: "a", tap_action: popup("A") },
+      ]);
+    });
+
+    it("keeps the details when the sensor of a column is changed in place", async () => {
+      const { change, received } = await mountColumns([
+        { key: "a", tap_action: popup("A") },
+        { key: "b" },
+      ]);
+      change([form("c", { tap_action: "fire-dom-event" }), form("b")]);
+      expect(received[0]?.columns).toEqual([{ key: "c", tap_action: popup("A") }, { key: "b" }]);
+    });
+
+    it("matches repeated keys by their order", async () => {
+      const { change, received } = await mountColumns([
+        { key: "a", tap_action: popup("first") },
+        { key: "a", tap_action: popup("second") },
+      ]);
+      change([form("a", { tap_action: "fire-dom-event" })]);
+      expect(received[0]?.columns).toEqual([{ key: "a", tap_action: popup("first") }]);
+      change([
+        form("a", { tap_action: "fire-dom-event" }),
+        form("a", { tap_action: "fire-dom-event" }),
+      ]);
+      expect(received[1]?.columns).toEqual([
+        { key: "a", tap_action: popup("first") },
+        { key: "a", tap_action: popup("second") },
+      ]);
+    });
+  });
+
+  it("replaces a format when its type changes and an action when its kind changes", async () => {
+    const { change, received } = await mountColumns([
+      {
+        key: "stars",
+        format: { type: "number", decimals: 1, custom: "x" },
+        tap_action: { action: "more-info", entity: "e" },
+      },
+    ]);
+    change([{ key: "stars", format_type: "text", format_decimals: 1, tap_action: "none" }]);
+    expect(received[0]?.columns).toEqual([
+      { key: "stars", format: { type: "text" }, tap_action: { action: "none" } },
+    ]);
+  });
+
+  it("offers the format and action choices in the column form", async () => {
+    const { form } = await mountColumns([]);
+    const columns = form.schema.find((item) => item.name === "columns");
+    const fields = (
+      columns?.selector as {
+        object: {
+          fields: Record<string, { selector: { select?: { options: { value: string }[] } } }>;
+        };
+      }
+    ).object.fields;
+    const values = (name: string) => fields[name]?.selector.select?.options.map((o) => o.value);
+    expect(values("format_type")).toEqual(["none", "number", "text", "date"]);
+    expect(values("format_style")).toEqual(["short", "long", "relative"]);
+    expect(values("tap_action")).toEqual(["default", "none", "more-info", "fire-dom-event"]);
+    expect(values("hold_action")).toEqual(["default", "none", "more-info", "fire-dom-event"]);
+  });
+});
