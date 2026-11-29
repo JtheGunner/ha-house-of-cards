@@ -1,6 +1,6 @@
 # Devices card
 
-<!-- drift: src/cards/generic/devices/card.ts, src/core/presets.ts, src/core/status.ts, src/core/link.ts, src/core/fields.ts, src/core/actions.ts -->
+<!-- drift: src/cards/generic/devices/card.ts, src/core/format.ts, src/core/presets.ts, src/core/status.ts, src/core/link.ts, src/core/fields.ts, src/core/actions.ts -->
 
 Several devices as a sortable table. List the devices of one integration, or pick any devices. GitHub Pulse (repositories) and YouTrack (projects) come with ready-made columns and status.
 
@@ -40,7 +40,7 @@ Without `devices` and `platform` the card asks you to choose one of them. With `
 
 ## Columns
 
-A column is a sensor key or `sensor:attribute`, exactly like `fields` of the [device card](hoc-device-card.md#fields); objects work too: `name` replaces the column title, `icon` sets the icon used in the column title (see `column_titles`), `color` tints the values, `title_color` colours the column title, `align` sets `left`, `center` or `right` for the column, and `trend` adds a change arrow from another sensor. `sort_by` takes `name` or a column. In the visual editor you choose from every sensor and attribute of the listed devices.
+A column is a sensor key or `sensor:attribute`, exactly like `fields` of the [device card](hoc-device-card.md#fields); objects work too: `name` replaces the column title, `icon` sets the icon used in the column title (see `column_titles`), `color` tints the values, `title_color` colours the column title, `align` sets `left`, `center` or `right` for the column, and `trend` adds a change arrow from another sensor, `format` sets how the value is written (see [Formats](#formats)), and `tap_action` and `hold_action` act on the cell (see [Cell actions](#cell-actions)). `sort_by` takes `name` or a column. In the visual editor you choose from every sensor and attribute of the listed devices.
 
 Without `name`, a column is titled with the entity name Home Assistant shows, in your language (for example "Offene Issues"). The keys in `columns` and `sort_by` stay the sensors' English keys, such as `issues_open`; the editor lists them under the entity names.
 
@@ -54,9 +54,77 @@ Default columns:
 | YouTrack      | open, overdue and critical issues                              |
 | anything else | the first four sensors of the first device                     |
 
+## Formats
+
+`format` on a column sets how its values are written. Sorting always uses the underlying value, never the formatted text.
+
+| `type`   | Options                                                                                                                    | What it does                                                                                                                                                                                       |
+| -------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `number` | `decimals` (0 to 10, default `0`), `grouping` (thousands separators, default `false`), `unit` (replaces the entity's unit) | Writes a number with a fixed count of decimals in your Home Assistant language, instead of abbreviating thousands as `k`.                                                                          |
+| `text`   | none                                                                                                                       | Shows the value as plain text: a number is written in full without `k`, and a non-numeric state is the raw state, not its translated label. A `text` column is left-aligned unless `align` is set. |
+| `date`   | `style`: `short` (default), `long` or `relative`                                                                           | Writes an ISO date or timestamp in your Home Assistant language: a short date, a long date with time, or a relative time such as "3 days ago".                                                     |
+
+A value that does not fit the format (text under `number`, `unknown`, `unavailable` or an invalid date) is shown as it would be without a format.
+
+```yaml
+type: custom:hoc-devices-card
+platform: github_pulse
+columns:
+  - key: stars
+    format:
+      type: number
+      grouping: true
+  - key: commits_this_month
+    format:
+      type: number
+      decimals: 1
+      unit: commits
+  - key: latest_release
+    format:
+      type: text
+  - key: last_seen
+    format:
+      type: date
+      style: relative
+```
+
+## Cell actions
+
+`tap_action` and `hold_action` on a column act on the cells of that column. They use the cell's own sensor, so a tap on a stars cell is about the stars sensor of that row's device. Set `entity` to the key of another sensor of the device to open that one instead.
+
+- A tap opens the standard more-info popup of the cell's sensor by default. Cells with a value are therefore clickable without any configuration. Set `tap_action: { action: none }` to turn this off for a column.
+- A hold does nothing unless the column has a `hold_action`. A hold does not also count as a tap and does not sort the column.
+- `fire-dom-event` works as for the device name, including the `{{ entity }}`, `{{ device_id }}` and `{{ device_name }}` placeholders (see [Actions](#actions)).
+- A cell without a value does nothing.
+
+```yaml
+type: custom:hoc-devices-card
+platform: github_pulse
+columns:
+  - key: ci_state
+    tap_action:
+      action: more-info
+      entity: actions_last_result
+  - key: stars
+    tap_action:
+      action: none
+  - key: commits_this_month
+    hold_action:
+      action: fire-dom-event
+      browser_mod:
+        service: browser_mod.popup
+        data:
+          title: "{{ device_name }}"
+          content:
+            type: custom:hoc-device-card
+            device: "{{ device_id }}"
+```
+
+In the visual editor each column offers its format and the kind of tap and hold action (`none` or `more-info`). The details of `fire-dom-event` are written in YAML and stay untouched when you edit other options.
+
 ## Actions
 
-`tap_action` and `hold_action` open a popup from the name of a row. They work like the actions of Home Assistant cards and apply to every row. They act on the device names in the table, not on the card's own `name` header.
+`tap_action` and `hold_action` at the top level open a popup from the name of a row. They work like the actions of Home Assistant cards and apply to every row. They act on the device names in the table, not on the card's own `name` header.
 
 | `action`         | What it does                                                                                                                                                 |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `hoc-devices-card`: `format` on a column writes values as a `number` (`decimals`, `grouping`, `unit`), as plain `text` (left-aligned unless `align` is set) or as a `date` (`short`, `long` or `relative`, in the Home Assistant language). A value that does not fit the format is shown as before; sorting keeps using the underlying value.
+- `hoc-devices-card`: `tap_action` and `hold_action` on a column act on the cell's own sensor (`entity` names another sensor of the device), with `more-info`, `none` and `fire-dom-event` and the usual placeholders. Cells with a value now open the more-info popup on a tap by default; `tap_action: { action: none }` turns it off. The visual editor offers the format and the action kind per column.
+
 ## [0.4.0] - 2026-11-28
 
 ### Added
