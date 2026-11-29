@@ -120,7 +120,7 @@ columns:
             device: "{{ device_id }}"
 ```
 
-In the visual editor each column offers its format and a choice for the tap and for the hold action: the default (for a tap, the more-info popup), `none`, `more-info`, or a custom popup (`fire-dom-event`). Choosing the custom popup only stores `action: fire-dom-event`; write its `browser_mod` details in YAML. Details already in YAML stay untouched when you edit other options.
+In the visual editor each column offers its format and a choice for the tap and for the hold action: the default (a tap opens the more-info popup, a hold does nothing), `none`, `more-info`, or a custom popup (`fire-dom-event`). Choosing the custom popup only stores `action: fire-dom-event`; write its `browser_mod` details in YAML. Details already in YAML stay untouched when you edit other options.
 
 ## Actions
 
