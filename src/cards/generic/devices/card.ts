@@ -84,6 +84,13 @@ interface ActionTarget {
 
 type Alignment = "left" | "center" | "right";
 
+const NO_CONTEXT: ActionContext = { deviceId: "", deviceName: "" };
+
+/** A column's tap action; without one a tap opens the dialog of the cell's own sensor. */
+function effectiveCellTap(spec: FieldSpec): CardAction {
+  return spec.tap_action ?? { action: "more-info" };
+}
+
 function actionContext(action: CardAction | undefined, target: ActionTarget): ActionContext {
   return {
     entityId: resolveActionEntity(action, target.entities, target.defaultKey),
@@ -92,9 +99,10 @@ function actionContext(action: CardAction | undefined, target: ActionTarget): Ac
   };
 }
 
-/** An explicit `align` wins; otherwise a column of only numbers aligns right and anything else left. */
+/** An explicit `align` wins; a `text` format aligns left; otherwise only numbers align right. */
 function columnAlignment(spec: FieldSpec, rows: Row[]): Alignment {
   if (spec.align) return spec.align;
+  if (spec.format?.type === "text") return "left";
   if (spec.key === "ci_state" && !spec.attribute) return "left";
   const values = rows.flatMap((row) => row.views.get(fieldId(spec)) ?? []);
   return values.length > 0 && values.every((view) => typeof view.raw === "number")
@@ -178,10 +186,23 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
         user-select: none;
         -webkit-touch-callout: none;
       }
-      .action:hover {
+      .action:hover,
+      .cell-action:hover {
         text-decoration: underline;
       }
-      .action:focus-visible {
+      .cell-action {
+        cursor: pointer;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+      .cell-action--hold {
+        cursor: default;
+      }
+      .cell-action--hold:hover {
+        text-decoration: none;
+      }
+      .action:focus-visible,
+      .cell-action:focus-visible {
         outline: 2px solid var(--primary-color);
         outline-offset: 2px;
       }
@@ -223,6 +244,9 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
   /** One tracker per device, kept across renders so a hold survives a state update. */
   private readonly trackers = new Map<string, GestureTracker>();
 
+  /** One tracker per cell (device and column), kept across renders like the name's. */
+  private readonly cellTrackers = new Map<string, GestureTracker>();
+
   private run(deviceId: string, action: CardAction | undefined): void {
     const target = this.targets.get(deviceId);
     if (target) runAction(this, action, actionContext(action, target));
@@ -240,6 +264,54 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
     return tracker;
   }
 
+  private cellContext(
+    deviceId: string,
+    spec: FieldSpec,
+    action: CardAction | undefined,
+  ): ActionContext | undefined {
+    const target = this.targets.get(deviceId);
+    return target ? actionContext(action, { ...target, defaultKey: spec.key }) : undefined;
+  }
+
+  private cellTracker(deviceId: string, spec: FieldSpec): GestureTracker {
+    const key = `${deviceId}\u0000${fieldId(spec)}`;
+    let tracker = this.cellTrackers.get(key);
+    if (!tracker) {
+      const run = (action: CardAction | undefined): void => {
+        const context = this.cellContext(deviceId, spec, action);
+        if (context) runAction(this, action, context);
+      };
+      tracker = new GestureTracker(
+        () => run(effectiveCellTap(spec)),
+        () => run(spec.hold_action),
+      );
+      this.cellTrackers.set(key, tracker);
+    }
+    return tracker;
+  }
+
+  /** Wraps `content` in the tap and hold gesture markup. Only an active tap makes it a button. */
+  private gesture(
+    tracker: GestureTracker,
+    classes: { tap: string; hold: string },
+    tapActive: boolean,
+    content: unknown,
+  ): TemplateResult {
+    return html`<span
+      class=${tapActive ? classes.tap : classes.hold}
+      role=${tapActive ? "button" : nothing}
+      tabindex=${tapActive ? "0" : nothing}
+      @pointerdown=${tracker.onPointerDown}
+      @pointerup=${tracker.onPointerUp}
+      @pointerleave=${tracker.onPointerLeave}
+      @pointercancel=${tracker.onPointerCancel}
+      @click=${tracker.onClick}
+      @keydown=${tapActive ? tracker.onKeyDown : nothing}
+      @contextmenu=${tracker.onContextMenu}
+      >${content}</span
+    >`;
+  }
+
   private renderName(row: Row): TemplateResult | string {
     const link = row.url
       ? html`<a href=${row.url} target="_blank" rel="noopener noreferrer">${row.name}</a>`
@@ -247,19 +319,29 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
     if (!row.tapActive && !row.holdActive) return link;
     const tracker = this.tracker(row.id);
     // Only a tap action makes the name a button; with just a hold action it stays a link or plain text.
-    return html`<span
-      class=${row.tapActive ? "action" : "action action--hold"}
-      role=${row.tapActive ? "button" : nothing}
-      tabindex=${row.tapActive ? "0" : nothing}
-      @pointerdown=${tracker.onPointerDown}
-      @pointerup=${tracker.onPointerUp}
-      @pointerleave=${tracker.onPointerLeave}
-      @pointercancel=${tracker.onPointerCancel}
-      @click=${tracker.onClick}
-      @keydown=${row.tapActive ? tracker.onKeyDown : nothing}
-      @contextmenu=${tracker.onContextMenu}
-      >${link}</span
-    >`;
+    return this.gesture(
+      tracker,
+      { tap: "action", hold: "action action--hold" },
+      row.tapActive,
+      link,
+    );
+  }
+
+  /** Wraps a cell's content when it has an active tap or hold action; otherwise returns it as is. */
+  private wrapCell(deviceId: string, spec: FieldSpec, content: TemplateResult): TemplateResult {
+    const tap = effectiveCellTap(spec);
+    const tapActive = isActionActive(tap, this.cellContext(deviceId, spec, tap) ?? NO_CONTEXT);
+    const holdActive = isActionActive(
+      spec.hold_action,
+      this.cellContext(deviceId, spec, spec.hold_action) ?? NO_CONTEXT,
+    );
+    if (!tapActive && !holdActive) return content;
+    return this.gesture(
+      this.cellTracker(deviceId, spec),
+      { tap: "cell-action", hold: "cell-action cell-action--hold" },
+      tapActive,
+      content,
+    );
   }
 
   private rows(specs: FieldSpec[]): Row[] {
@@ -317,6 +399,7 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
   }
 
   private renderCell(
+    deviceId: string,
     view: FieldView | undefined,
     spec: FieldSpec,
     align: Alignment,
@@ -324,15 +407,18 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
     const style = `text-align: ${align}`;
     if (!view) return html`<td style=${style}>—</td>`;
     if (spec.key === "ci_state" && !spec.attribute) {
-      return html`<td style=${style}>${statusDot(view.stateObj.state)}</td>`;
+      return html`<td style=${style}>
+        ${this.wrapCell(deviceId, spec, statusDot(view.stateObj.state))}
+      </td>`;
     }
-    return html`<td style=${style}>
-      <span class="cell ${view.tone || spec.color ? "cell--tone" : ""}" style="--c: ${view.color}"
-        >${view.value}${view.unit ? html`<span class="cell__unit">${view.unit}</span>` : nothing}${
-          view.trend ? trendArrow(view.trend) : nothing
-        }</span
-      >
-    </td>`;
+    const content = html`<span
+      class="cell ${view.tone || spec.color ? "cell--tone" : ""}"
+      style="--c: ${view.color}"
+      >${view.value}${view.unit ? html`<span class="cell__unit">${view.unit}</span>` : nothing}${
+        view.trend ? trendArrow(view.trend) : nothing
+      }</span
+    >`;
+    return html`<td style=${style}>${this.wrapCell(deviceId, spec, content)}</td>`;
   }
 
   protected renderContent(): TemplateResult {
@@ -406,7 +492,7 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
                       ></span
                     >
                   </td>
-                  ${specs.map((spec, index) => this.renderCell(row.views.get(fieldId(spec)), spec, aligns[index] ?? "left"))}
+                  ${specs.map((spec, index) => this.renderCell(row.id, row.views.get(fieldId(spec)), spec, aligns[index] ?? "left"))}
                 </tr>`,
             )}
           </tbody>

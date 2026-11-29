@@ -645,3 +645,145 @@ describe("hoc-devices-card actions", () => {
     expect(root.querySelector(".action")).toBeNull();
   });
 });
+
+describe("hoc-devices-card cell formats and actions", () => {
+  function cellOf(root: ShadowRoot, name: string, column: number): HTMLElement {
+    const row = [...root.querySelectorAll("tbody tr")].find(
+      (candidate) => candidate.querySelector(".name")?.textContent?.trim() === name,
+    );
+    return row?.querySelectorAll("td")[column + 1] as HTMLElement;
+  }
+
+  function collect(root: ShadowRoot, type: string): CustomEvent[] {
+    const received: CustomEvent[] = [];
+    root.host.addEventListener(type, (event) => received.push(event as CustomEvent));
+    return received;
+  }
+
+  function press(target: HTMLElement, ms: number): void {
+    target.dispatchEvent(new Event("pointerdown"));
+    vi.advanceTimersByTime(ms);
+    target.dispatchEvent(new Event("pointerup"));
+    target.click();
+  }
+
+  const wrapper = (cell: HTMLElement) => cell.querySelector(".cell-action") as HTMLElement;
+
+  it("opens more-info of the cell's own entity on tap by default", async () => {
+    const { root } = await mount(REPOS, { columns: ["stars", "commits_this_month"] });
+    const received = collect(root, "hass-more-info");
+    const target = wrapper(cellOf(root, "bravo", 1));
+    expect(target.getAttribute("role")).toBe("button");
+    expect(target.getAttribute("tabindex")).toBe("0");
+    target.click();
+    expect(received.map((event) => event.detail)).toEqual([
+      { entityId: "sensor.github_pulse_r1_commits_this_month" },
+    ]);
+  });
+
+  it("opens more-info on the ci_state status dot", async () => {
+    const { root } = await mount(REPOS, { columns: ["ci_state"] });
+    const received = collect(root, "hass-more-info");
+    wrapper(cellOf(root, "alpha", 0)).click();
+    expect(received[0]?.detail).toEqual({ entityId: "sensor.github_pulse_r2_ci_state" });
+  });
+
+  it("opens the sensor named by an entity in the action", async () => {
+    const { root } = await mount(REPOS, {
+      columns: [
+        { key: "stars", tap_action: { action: "more-info", entity: "commits_this_month" } },
+      ],
+    });
+    const received = collect(root, "hass-more-info");
+    wrapper(cellOf(root, "bravo", 0)).click();
+    expect(received[0]?.detail).toEqual({ entityId: "sensor.github_pulse_r1_commits_this_month" });
+  });
+
+  it("does nothing for tap_action none", async () => {
+    const { root } = await mount(REPOS, {
+      columns: [{ key: "stars", tap_action: { action: "none" } }],
+    });
+    expect(root.querySelector(".cell-action")).toBeNull();
+  });
+
+  it("fires ll-custom with placeholders on hold and does not tap", async () => {
+    vi.useFakeTimers();
+    try {
+      const { root } = await mount(REPOS, {
+        columns: [
+          {
+            key: "stars",
+            hold_action: {
+              action: "fire-dom-event",
+              browser_mod: { data: { title: "{{ device_name }} {{ entity }}" } },
+            },
+          },
+        ],
+      });
+      const taps = collect(root, "hass-more-info");
+      const holds = collect(root, "ll-custom");
+      press(wrapper(cellOf(root, "bravo", 0)), 500);
+      expect(taps).toHaveLength(0);
+      expect(holds.map((event) => event.detail.browser_mod.data.title)).toEqual([
+        "bravo sensor.github_pulse_r1_stars",
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is not a button with only a hold action", async () => {
+    const { root } = await mount(REPOS, {
+      columns: [
+        {
+          key: "stars",
+          tap_action: { action: "none" },
+          hold_action: { action: "fire-dom-event" },
+        },
+      ],
+    });
+    const target = wrapper(cellOf(root, "bravo", 0));
+    expect(target.getAttribute("role")).toBeNull();
+    expect(target.getAttribute("tabindex")).toBeNull();
+  });
+
+  it("leaves a missing cell as a dash without a wrapper", async () => {
+    const { root } = await mount(REPOS, { columns: ["stars"] });
+    const cell = cellOf(root, "charlie", 0);
+    expect(cell.querySelector(".cell-action")).toBeNull();
+    expect(cell.textContent?.trim()).toBe("—");
+  });
+
+  it("keeps the name's actions separate from the cell's", async () => {
+    const { root } = await mount(REPOS, {
+      columns: ["stars"],
+      tap_action: { action: "more-info", entity: "stars" },
+    });
+    const received = collect(root, "hass-more-info");
+    (root.querySelector("tbody tr .name .action") as HTMLElement).click();
+    expect(received).toHaveLength(1);
+    expect(received[0]?.detail).toEqual({ entityId: "sensor.github_pulse_r2_stars" });
+  });
+
+  it("left-aligns a numeric column with a text format, but explicit align wins", async () => {
+    const { root } = await mount(REPOS, {
+      columns: [
+        { key: "commits_this_month", format: { type: "text" } },
+        { key: "stars", format: { type: "text" }, align: "right" },
+        "latest_release",
+      ],
+    });
+    expect(cellOf(root, "alpha", 0).style.textAlign).toBe("left");
+    expect(cellOf(root, "alpha", 1).style.textAlign).toBe("right");
+  });
+
+  it("shows the formatted value and sorts by the raw value", async () => {
+    const { root, names } = await mount(REPOS, {
+      columns: [{ key: "commits_this_month", format: { type: "number", decimals: 1 } }],
+      sort_by: "commits_this_month",
+      sort_order: "desc",
+    });
+    expect(names).toEqual(["charlie", "bravo", "alpha"]);
+    expect(cellOf(root, "charlie", 0).textContent).toContain("30.0");
+  });
+});
