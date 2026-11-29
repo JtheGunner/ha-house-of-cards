@@ -109,7 +109,7 @@ export function formatValue(
 - `FieldSpec` gains `format?: ColumnFormat`, `tap_action?: CardAction` and `hold_action?: CardAction`
   (import the type from `./actions`; the actions module must not import `fields`).
 - In `buildFieldViews`, when `spec.format` parses to a format and `formatValue(format, raw,
-  hass.locale.language)` returns text, that text becomes `value`. For entity values the entity's unit
+hass.locale.language)` returns text, that text becomes `value`. For entity values the entity's unit
   stays, unless a `number` format sets `unit`. `raw` is never changed. When `formatValue` returns
   `undefined`, the value is built exactly as before. Works for entity states and for attributes.
 - `FieldView` gains `textual?: boolean`, set when a `text` format was applied.
