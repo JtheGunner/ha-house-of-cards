@@ -79,10 +79,10 @@ columns:
       type: number
       decimals: 1
       unit: commits
-  - key: latest_release
+  - key: top_language
     format:
       type: text
-  - key: last_seen
+  - key: last_seen # placeholder: use a timestamp sensor of your device
     format:
       type: date
       style: relative
@@ -93,7 +93,7 @@ columns:
 `tap_action` and `hold_action` on a column act on the cells of that column. They use the cell's own sensor, so a tap on a stars cell is about the stars sensor of that row's device. Set `entity` to the key of another sensor of the device to open that one instead.
 
 - A tap opens the standard more-info popup of the cell's sensor by default. Cells with a value are therefore clickable without any configuration. Set `tap_action: { action: none }` to turn this off for a column.
-- A hold does nothing unless the column has a `hold_action`. A hold does not also count as a tap and does not sort the column.
+- A hold does nothing unless the column has a `hold_action`. A hold does not also run the tap action.
 - `fire-dom-event` works as for the device name, including the `{{ entity }}`, `{{ device_id }}` and `{{ device_name }}` placeholders (see [Actions](#actions)).
 - A cell without a value does nothing.
 
@@ -104,7 +104,7 @@ columns:
   - key: ci_state
     tap_action:
       action: more-info
-      entity: actions_last_result
+      entity: commits_this_month
   - key: stars
     tap_action:
       action: none
@@ -120,7 +120,7 @@ columns:
             device: "{{ device_id }}"
 ```
 
-In the visual editor each column offers its format and the kind of tap and hold action (`none` or `more-info`). The details of `fire-dom-event` are written in YAML and stay untouched when you edit other options.
+In the visual editor each column offers its format and a choice for the tap and for the hold action: the default (for a tap, the more-info popup), `none`, `more-info`, or a custom popup (`fire-dom-event`). Choosing the custom popup only stores `action: fire-dom-event`; write its `browser_mod` details in YAML. Details already in YAML stay untouched when you edit other options.
 
 ## Actions
 
