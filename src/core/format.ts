@@ -52,6 +52,82 @@ export function relativeTime(iso: string, now: Date, language: string): string {
   return formatter.format(seconds, "second");
 }
 
+export type ColumnFormat =
+  | { type: "number"; decimals?: number; grouping?: boolean; unit?: string }
+  | { type: "text" }
+  | { type: "date"; style?: "short" | "long" | "relative" };
+
+const DATE_STYLES = ["short", "long", "relative"] as const;
+const MAX_DECIMALS = 10;
+
+/** Reads an untrusted `format` option; anything malformed gives `undefined`. */
+export function parseColumnFormat(value: unknown): ColumnFormat | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  switch (raw.type) {
+    case "text":
+      return { type: "text" };
+    case "date": {
+      const style = DATE_STYLES.find((candidate) => candidate === raw.style);
+      return { type: "date", style: style ?? "short" };
+    }
+    case "number": {
+      const decimals =
+        typeof raw.decimals === "number" && Number.isFinite(raw.decimals)
+          ? Math.min(MAX_DECIMALS, Math.max(0, Math.round(raw.decimals)))
+          : 0;
+      const format: ColumnFormat = {
+        type: "number",
+        decimals,
+        grouping: raw.grouping === true,
+      };
+      if (typeof raw.unit === "string" && raw.unit !== "") format.unit = raw.unit;
+      return format;
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** The formatted text, or `undefined` when the value does not fit the format. */
+export function formatValue(
+  format: ColumnFormat,
+  raw: number | string,
+  language: string,
+  now?: Date,
+): string | undefined {
+  switch (format.type) {
+    case "text":
+      return String(raw);
+    case "number": {
+      const value = typeof raw === "number" ? raw : parseNumber(raw);
+      if (value === null || !Number.isFinite(value)) return undefined;
+      const decimals = format.decimals ?? 0;
+      return new Intl.NumberFormat(language, {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+        useGrouping: format.grouping ?? false,
+      }).format(value);
+    }
+    case "date": {
+      if (typeof raw !== "string" || parseNumber(raw) !== null) return undefined;
+      const time = Date.parse(raw);
+      if (Number.isNaN(time)) return undefined;
+      switch (format.style ?? "short") {
+        case "relative":
+          return relativeTime(raw, now ?? new Date(), language);
+        case "long":
+          return new Intl.DateTimeFormat(language, {
+            dateStyle: "long",
+            timeStyle: "short",
+          }).format(time);
+        default:
+          return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(time);
+      }
+    }
+  }
+}
+
 /** True for an absolute https URL; anything else (http, javascript:, relative) is rejected. */
 export function isHttps(url: string | null | undefined): url is string {
   if (typeof url !== "string" || !url.startsWith("https://")) return false;
