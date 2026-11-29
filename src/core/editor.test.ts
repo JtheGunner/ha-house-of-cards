@@ -106,7 +106,21 @@ describe("field list editing", () => {
     const schema = fieldsSelectorFromOptions(undefined, [], "columns", true);
     const fields = (schema.selector as { object: { fields: Record<string, unknown> } }).object
       .fields;
-    expect(Object.keys(fields)).toEqual(["key", "name", "icon", "color", "title_color", "align"]);
+    expect(Object.keys(fields)).toEqual([
+      "key",
+      "name",
+      "icon",
+      "color",
+      "title_color",
+      "align",
+      "format_type",
+      "format_decimals",
+      "format_grouping",
+      "format_unit",
+      "format_style",
+      "tap_action",
+      "hold_action",
+    ]);
   });
 
   it("shows string entries as objects in the form", async () => {

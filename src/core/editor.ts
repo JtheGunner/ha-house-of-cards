@@ -59,6 +59,15 @@ export function layoutSelector(
   return choiceSelector(hass, "layout", options, name);
 }
 
+const FORMAT_TYPES = ["none", "number", "text", "date"];
+const DATE_STYLES = ["short", "long", "relative"];
+/** The form keys of a format, by the format type they belong to. */
+const FORMAT_FORM_KEYS: Record<string, string[]> = {
+  number: ["decimals", "grouping", "unit"],
+  date: ["style"],
+};
+const COLUMN_ACTION_NAMES = ["tap_action", "hold_action"];
+
 export function fieldsSelectorFromOptions(
   hass: HomeAssistant | undefined,
   options: FieldOption[],
@@ -70,6 +79,20 @@ export function fieldsSelectorFromOptions(
     value,
     label: hass ? t(hass, `align_${value}` as LocaleKey) : value,
   }));
+  const choice = (prefix: string, values: string[], fieldName: string) =>
+    choiceSelector(hass, prefix, values, fieldName).selector;
+  const actionKinds: [string, LocaleKey][] = [
+    ["default", "action_default"],
+    ["none", "action_none"],
+    ["more-info", "action_more_info"],
+    ["fire-dom-event", "action_fire_dom_event"],
+  ];
+  const actionChoice = {
+    select: {
+      mode: "dropdown",
+      options: actionKinds.map(([value, key]) => ({ value, label: hass ? t(hass, key) : value })),
+    },
+  };
   return {
     name,
     selector: {
@@ -92,6 +115,22 @@ export function fieldsSelectorFromOptions(
                   label: label("align"),
                   selector: { select: { mode: "dropdown", options: alignOptions } },
                 },
+                format_type: {
+                  label: label("format_type"),
+                  selector: choice("format_type", FORMAT_TYPES, "format_type"),
+                },
+                format_decimals: {
+                  label: label("format_decimals"),
+                  selector: { number: { min: 0, max: 10, step: 1, mode: "box" } },
+                },
+                format_grouping: { label: label("format_grouping"), selector: { boolean: {} } },
+                format_unit: { label: label("format_unit"), selector: { text: {} } },
+                format_style: {
+                  label: label("format_style"),
+                  selector: choice("format_style", DATE_STYLES, "format_style"),
+                },
+                tap_action: { label: label("tap_action"), selector: actionChoice },
+                hold_action: { label: label("hold_action"), selector: actionChoice },
               }
             : {}),
         },
@@ -242,6 +281,64 @@ function toFormEntry(item: FieldConfig): Record<string, unknown> {
   return attribute ? { ...rest, key: `${item.key}:${attribute}` } : { ...rest };
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** A column as the entry form shows it: the nested format and actions become flat keys. */
+function flattenColumn(entry: Record<string, unknown>): Record<string, unknown> {
+  const { format, tap_action, hold_action, ...rest } = entry;
+  const flat: Record<string, unknown> = { ...rest };
+  const formatObject = isRecord(format) ? format : undefined;
+  flat["format_type"] = typeof formatObject?.["type"] === "string" ? formatObject["type"] : "none";
+  for (const key of FORMAT_FORM_KEYS[flat["format_type"] as string] ?? []) {
+    if (formatObject?.[key] !== undefined) flat[`format_${key}`] = formatObject[key];
+  }
+  for (const [name, action] of [
+    ["tap_action", tap_action],
+    ["hold_action", hold_action],
+  ] as const) {
+    flat[name] =
+      isRecord(action) && typeof action["action"] === "string" ? action["action"] : "default";
+  }
+  return flat;
+}
+
+/**
+ * A column as the config stores it. An action or format the user did not change keeps the object
+ * of the previous column, so keys only YAML knows (such as `browser_mod`) survive.
+ */
+function nestColumn(entry: unknown, previous: unknown): unknown {
+  if (!isRecord(entry)) return entry;
+  const before = isRecord(previous) ? previous : {};
+  const nested: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(entry)) {
+    if (!key.startsWith("format_") && !COLUMN_ACTION_NAMES.includes(key)) nested[key] = value;
+  }
+  const type = entry["format_type"];
+  const ownKeys = typeof type === "string" ? FORMAT_FORM_KEYS[type] : undefined;
+  if (typeof type === "string" && type !== "none") {
+    const previousFormat = isRecord(before["format"]) ? before["format"] : undefined;
+    const format: Record<string, unknown> =
+      previousFormat?.["type"] === type ? { ...previousFormat } : { type };
+    for (const key of ownKeys ?? []) {
+      const value = entry[`format_${key}`];
+      if (value === undefined || value === null || value === "") delete format[key];
+      else format[key] = value;
+    }
+    nested["format"] = format;
+  }
+  for (const name of COLUMN_ACTION_NAMES) {
+    const chosen = entry[name];
+    const previousAction = before[name];
+    if (typeof chosen !== "string" || chosen === "default") continue;
+    nested[name] =
+      isRecord(previousAction) && previousAction["action"] === chosen
+        ? previousAction
+        : { action: chosen };
+  }
+  return nested;
+}
+
 function cleanEntries(value: unknown, requiredKey: string): Record<string, unknown>[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry) => {
@@ -268,6 +365,9 @@ export abstract class HocBaseEditor<C extends BaseConfig> extends LitElement {
 
   /** Names of options that hold a list of fields; they are edited as objects and dropped when empty. */
   protected fieldListNames: string[] = [];
+
+  /** Field lists whose entries also edit a format and tap and hold actions (flat keys in the form). */
+  protected columnListNames: string[] = [];
 
   /** Names of options that hold status rules; entries without a `field` are dropped. */
   protected ruleListNames: string[] = [];
@@ -308,6 +408,9 @@ export abstract class HocBaseEditor<C extends BaseConfig> extends LitElement {
         const defaults = this.defaultFields?.(name);
         if (defaults?.length) data[name] = defaults.map(toFormEntry);
       }
+      if (this.columnListNames.includes(name) && Array.isArray(data[name])) {
+        data[name] = (data[name] as Record<string, unknown>[]).map(flattenColumn);
+      }
     }
     for (const name of this.singleFieldNames) {
       const single = data[name];
@@ -340,7 +443,12 @@ export abstract class HocBaseEditor<C extends BaseConfig> extends LitElement {
     const config = { ...this.config, ...event.detail.value } as Record<string, unknown>;
     for (const name of this.fieldListNames) {
       if (!(name in config)) continue;
-      const entries = cleanEntries(config[name], "key");
+      const submitted = this.columnListNames.includes(name)
+        ? (Array.isArray(config[name]) ? (config[name] as unknown[]) : []).map((entry, index) =>
+            nestColumn(entry, (previous[name] as unknown[] | undefined)?.[index]),
+          )
+        : config[name];
+      const entries = cleanEntries(submitted, "key");
       const wasEmpty = !Array.isArray(previous[name]) || previous[name].length === 0;
       const shown = wasEmpty ? (this.defaultFields?.(name) ?? []).map(toFormEntry) : [];
       const untouched = shown.length > 0 && JSON.stringify(entries) === JSON.stringify(shown);
