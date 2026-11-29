@@ -333,6 +333,88 @@ describe("hoc-devices-card-editor column format and cell actions", () => {
     ]);
   });
 
+  describe("matching a column to its previous entry", () => {
+    const popup = (name: string) => ({
+      action: "fire-dom-event",
+      browser_mod: { service: "browser_mod.popup", data: { title: name } },
+    });
+    const form = (key: string, extra: Record<string, unknown> = {}) => ({
+      key,
+      format_type: "none",
+      tap_action: "default",
+      hold_action: "default",
+      ...extra,
+    });
+
+    it("keeps the details of the remaining column when the first one is deleted", async () => {
+      const { change, received } = await mountColumns([
+        { key: "a", tap_action: popup("A") },
+        { key: "b", tap_action: popup("B") },
+      ]);
+      change([form("b", { tap_action: "fire-dom-event" })]);
+      expect(received[0]?.columns).toEqual([{ key: "b", tap_action: popup("B") }]);
+    });
+
+    it("does not drop details when the previous column had another action kind", async () => {
+      const { change, received } = await mountColumns([
+        { key: "a", tap_action: { action: "more-info", entity: "x" } },
+        { key: "b", tap_action: popup("B") },
+      ]);
+      change([form("b", { tap_action: "fire-dom-event" })]);
+      expect(received[0]?.columns).toEqual([{ key: "b", tap_action: popup("B") }]);
+    });
+
+    it("keeps format keys only YAML knows on the right column after a delete", async () => {
+      const { change, received } = await mountColumns([
+        { key: "a", format: { type: "number", custom: "A" } },
+        { key: "b", format: { type: "number", custom: "B" } },
+      ]);
+      change([form("b", { format_type: "number" })]);
+      expect(received[0]?.columns).toEqual([{ key: "b", format: { type: "number", custom: "B" } }]);
+    });
+
+    it("follows the columns when they are reordered", async () => {
+      const { change, received } = await mountColumns([
+        { key: "a", tap_action: popup("A") },
+        { key: "b:attr", tap_action: popup("B") },
+      ]);
+      change([
+        form("b:attr", { tap_action: "fire-dom-event" }),
+        form("a", { tap_action: "fire-dom-event" }),
+      ]);
+      expect(received[0]?.columns).toEqual([
+        { key: "b:attr", tap_action: popup("B") },
+        { key: "a", tap_action: popup("A") },
+      ]);
+    });
+
+    it("keeps the details when the sensor of a column is changed in place", async () => {
+      const { change, received } = await mountColumns([
+        { key: "a", tap_action: popup("A") },
+        { key: "b" },
+      ]);
+      change([form("c", { tap_action: "fire-dom-event" }), form("b")]);
+      expect(received[0]?.columns).toEqual([{ key: "c", tap_action: popup("A") }, { key: "b" }]);
+    });
+
+    it("matches repeated keys by their order", async () => {
+      const { change, received } = await mountColumns([
+        { key: "a", tap_action: popup("first") },
+        { key: "a", tap_action: popup("second") },
+      ]);
+      change([form("a", { tap_action: "fire-dom-event" })]);
+      expect(received[0]?.columns).toEqual([{ key: "a", tap_action: popup("first") }]);
+      change([
+        form("a", { tap_action: "fire-dom-event" }),
+        form("a", { tap_action: "fire-dom-event" }),
+      ]);
+      expect(received[1]?.columns).toEqual([
+        { key: "a", tap_action: popup("first") },
+        { key: "a", tap_action: popup("second") },
+      ]);
+    });
+  });
+
   it("replaces a format when its type changes and an action when its kind changes", async () => {
     const { change, received } = await mountColumns([
       {

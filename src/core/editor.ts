@@ -4,7 +4,13 @@ import type { BaseConfig } from "./base-card";
 import { editorLabel, t, type LocaleKey } from "./i18n";
 import { isHttps } from "./format";
 import { STATUS_OPERATORS, STATUS_STATES } from "./status";
-import { discoverFieldOptions, type FieldConfig, type FieldOption } from "./fields";
+import {
+  discoverFieldOptions,
+  fieldId,
+  parseField,
+  type FieldConfig,
+  type FieldOption,
+} from "./fields";
 import type { HomeAssistant } from "./types";
 
 export interface FormSchemaItem {
@@ -339,6 +345,51 @@ function nestColumn(entry: unknown, previous: unknown): unknown {
   return nested;
 }
 
+/** The identity of a column, `sensor` or `sensor:attribute`, from the config or from the form. */
+function columnIdentity(entry: unknown): string | undefined {
+  if (typeof entry === "string") return fieldId(parseField(entry));
+  if (!isRecord(entry) || typeof entry["key"] !== "string") return undefined;
+  const { key, attribute } = entry;
+  return fieldId(
+    parseField({ key, ...(typeof attribute === "string" ? { attribute } : {}) } as FieldConfig),
+  );
+}
+
+/**
+ * The previous column of each submitted one. A column is matched by identity (the nth occurrence
+ * for a repeated one), so a deleted or moved column never takes over the details of another.
+ * Only when no identity matches and the list kept its length, as when the sensor of a column was
+ * changed in place, the column at the same position counts as its previous one.
+ */
+function matchPreviousColumns(submitted: unknown[], previous: unknown[]): unknown[] {
+  const previousByIdentity = new Map<string, number[]>();
+  previous.forEach((entry, index) => {
+    const identity = columnIdentity(entry);
+    if (identity !== undefined)
+      previousByIdentity.set(identity, [...(previousByIdentity.get(identity) ?? []), index]);
+  });
+  const seen = new Map<string, number>();
+  const matched = submitted.map((entry) => {
+    const identity = columnIdentity(entry);
+    if (identity === undefined) return undefined;
+    const occurrence = seen.get(identity) ?? 0;
+    seen.set(identity, occurrence + 1);
+    return previousByIdentity.get(identity)?.[occurrence];
+  });
+  const claimed = new Set(matched.filter((index): index is number => index !== undefined));
+  return matched.map((index, position) => {
+    if (index !== undefined) return previous[index];
+    const sameLength = submitted.length === previous.length;
+    return sameLength && !claimed.has(position) ? previous[position] : undefined;
+  });
+}
+
+function nestColumns(submitted: unknown, previous: unknown): unknown[] {
+  const entries = Array.isArray(submitted) ? submitted : [];
+  const before = matchPreviousColumns(entries, Array.isArray(previous) ? previous : []);
+  return entries.map((entry, index) => nestColumn(entry, before[index]));
+}
+
 function cleanEntries(value: unknown, requiredKey: string): Record<string, unknown>[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry) => {
@@ -444,9 +495,7 @@ export abstract class HocBaseEditor<C extends BaseConfig> extends LitElement {
     for (const name of this.fieldListNames) {
       if (!(name in config)) continue;
       const submitted = this.columnListNames.includes(name)
-        ? (Array.isArray(config[name]) ? (config[name] as unknown[]) : []).map((entry, index) =>
-            nestColumn(entry, (previous[name] as unknown[] | undefined)?.[index]),
-          )
+        ? nestColumns(config[name], previous[name])
         : config[name];
       const entries = cleanEntries(submitted, "key");
       const wasEmpty = !Array.isArray(previous[name]) || previous[name].length === 0;
