@@ -747,6 +747,45 @@ describe("hoc-devices-card cell formats and actions", () => {
     expect(target.getAttribute("tabindex")).toBeNull();
   });
 
+  it("only blocks text selection on cells that have a hold action", async () => {
+    const { root } = await mount(REPOS, {
+      columns: [
+        "stars",
+        {
+          key: "commits_this_month",
+          hold_action: { action: "fire-dom-event" },
+        },
+        {
+          key: "ci_state",
+          tap_action: { action: "none" },
+          hold_action: { action: "fire-dom-event" },
+        },
+      ],
+    });
+    expect(wrapper(cellOf(root, "bravo", 0)).classList.contains("cell-action--holdable")).toBe(
+      false,
+    );
+    expect(wrapper(cellOf(root, "bravo", 1)).classList.contains("cell-action--holdable")).toBe(
+      true,
+    );
+    expect(wrapper(cellOf(root, "alpha", 2)).classList.contains("cell-action--holdable")).toBe(
+      true,
+    );
+  });
+
+  it("opens more-info on Enter and Space", async () => {
+    const { root } = await mount(REPOS, { columns: ["stars"] });
+    const received = collect(root, "hass-more-info");
+    const target = wrapper(cellOf(root, "bravo", 0));
+    for (const key of ["Enter", " ", "a"]) {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    }
+    expect(received.map((event) => event.detail)).toEqual([
+      { entityId: "sensor.github_pulse_r1_stars" },
+      { entityId: "sensor.github_pulse_r1_stars" },
+    ]);
+  });
+
   it("leaves a missing cell as a dash without a wrapper", async () => {
     const { root } = await mount(REPOS, { columns: ["stars"] });
     const cell = cellOf(root, "charlie", 0);

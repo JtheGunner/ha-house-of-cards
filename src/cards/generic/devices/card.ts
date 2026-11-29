@@ -192,6 +192,8 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
       }
       .cell-action {
         cursor: pointer;
+      }
+      .cell-action--holdable {
         user-select: none;
         -webkit-touch-callout: none;
       }
@@ -345,7 +347,10 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
     if (!tapActive && !holdActive) return content;
     return this.gesture(
       this.cellTracker(deviceId, spec),
-      { tap: "cell-action", hold: "cell-action cell-action--hold" },
+      {
+        tap: holdActive ? "cell-action cell-action--holdable" : "cell-action",
+        hold: "cell-action cell-action--holdable cell-action--hold",
+      },
       tapActive,
       content,
     );
