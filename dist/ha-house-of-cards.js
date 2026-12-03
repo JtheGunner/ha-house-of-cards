@@ -2670,7 +2670,9 @@ var Ln = o`
   .stack__values--icon {
     grid-template-columns: repeat(auto-fill, minmax(min(80px, 100%), 1fr));
   }
+  /* Keeps the hidden titles inside the scroll area; without it they lengthen the page. */
   .stack__item {
+    position: relative;
     min-width: 0;
   }
   .stack__item--beside {
