@@ -2594,31 +2594,107 @@ var An = class {
 			}
 		];
 	}
-}, Mn = "hoc-devices-card", Nn = 4, Pn = {
+};
+// src/cards/generic/devices/stacked.ts
+function Mn(e, t) {
+	let n = e.color ? `color: ${e.color}` : D, r = t === "icon" && e.icon !== D;
+	return T`<dt class="stack__label" style=${n}>
+    ${t === "text" ? D : e.icon}${r ? T`<span class="visually-hidden">${e.title}</span>` : e.title}
+  </dt>`;
+}
+function Nn(e, t, n) {
+	return T`<ul class="stack">
+    ${e.map((e) => T`<li class="stack__row">
+          <div class="stack__name">${e.name}</div>
+          <dl class="stack__values stack__values--${n}">
+            ${t.map((t, r) => T`<div class="stack__item" title=${t.title}>
+                  ${Mn(t, n)}
+                  <dd class="stack__value">${e.values[r]}</dd>
+                </div>`)}
+          </dl>
+        </li>`)}
+  </ul>`;
+}
+var Pn = o`
+  .stack {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .stack__row {
+    padding: 8px 0;
+  }
+  .stack__row + .stack__row {
+    border-top: 1px solid var(--divider-color);
+  }
+  .stack__name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 500;
+    color: var(--secondary-text-color);
+  }
+  .stack__values {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(96px, 100%), 1fr));
+    gap: 6px 12px;
+    margin: 4px 0 0;
+  }
+  .stack__values--icon {
+    grid-template-columns: repeat(auto-fill, minmax(min(64px, 100%), 1fr));
+  }
+  .stack__item {
+    min-width: 0;
+  }
+  .stack__values--icon .stack__item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .stack__label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: ${M};
+    color: var(--secondary-text-color);
+    --mdc-icon-size: 18px;
+  }
+  .stack__value {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+`, Fn = "hoc-devices-card", In = 4, Ln = {
 	deviceId: "",
 	deviceName: ""
 };
-function Fn(e) {
+function Rn(e) {
 	return e.tap_action ?? { action: "more-info" };
 }
-function In(e, t) {
+function zn(e, t) {
 	return {
 		entityId: Dn(e, t.entities, t.defaultKey),
 		deviceId: t.deviceId,
 		deviceName: t.deviceName
 	};
 }
-function Ln(e, t) {
+function Bn(e, t) {
 	if (e.align) return e.align;
 	if (e.format?.type === "text" || e.key === "ci_state" && !e.attribute) return "left";
 	let n = t.flatMap((t) => t.views.get(V(e)) ?? []);
 	return n.length > 0 && n.every((e) => typeof e.raw == "number") ? "right" : "left";
 }
-function Rn(e, t) {
+function Vn(e, t) {
 	return t === "name" ? e.name : e.views.get(t)?.raw ?? null;
 }
-function zn(e, t, n, r) {
-	let i = Rn(e, n), a = Rn(t, n);
+function Hn(e, t, n, r) {
+	let i = Vn(e, n), a = Vn(t, n);
 	if (i === null && a === null) return e.name.localeCompare(t.name);
 	if (i === null) return 1;
 	if (a === null) return -1;
@@ -2626,9 +2702,9 @@ function zn(e, t, n, r) {
 	return o = typeof i == "number" && typeof a == "number" ? i - a : typeof i == "number" ? -1 : typeof a == "number" ? 1 : i.localeCompare(a), o === 0 ? e.name.localeCompare(t.name) : o * r;
 }
 // src/registry.ts
-var Bn = [
+var Un = [
 	{
-		tag: Mn,
+		tag: Fn,
 		ctor: class extends I {
 			constructor(...e) {
 				super(...e), this.targets = /* @__PURE__ */ new Map(), this.trackers = /* @__PURE__ */ new Map(), this.cellTrackers = /* @__PURE__ */ new Map(), this.cellSpecs = /* @__PURE__ */ new Map();
@@ -2637,6 +2713,7 @@ var Bn = [
 				this.styles = [
 					...I.styles,
 					dt,
+					Pn,
 					o`
       ha-card {
         overflow: hidden;
@@ -2734,7 +2811,7 @@ var Bn = [
 				];
 			}
 			static getConfigElement() {
-				return document.createElement(`${Mn}-editor`);
+				return document.createElement(`${Fn}-editor`);
 			}
 			static getStubConfig(e) {
 				let t = Object.keys(Z).find((t) => Object.values(e.entities).some((e) => e.platform === t && e.device_id)) ?? Sn(e)[0]?.value;
@@ -2742,7 +2819,7 @@ var Bn = [
 			}
 			run(e, t) {
 				let n = this.targets.get(e);
-				n && kn(this, t, In(t, n));
+				n && kn(this, t, zn(t, n));
 			}
 			tracker(e) {
 				let t = this.trackers.get(e);
@@ -2750,7 +2827,7 @@ var Bn = [
 			}
 			cellContext(e, t, n) {
 				let r = this.targets.get(e);
-				return r ? In(n, {
+				return r ? zn(n, {
 					...r,
 					defaultKey: t.key
 				}) : void 0;
@@ -2766,7 +2843,7 @@ var Bn = [
 						let i = t(r), a = this.cellContext(e, r, i);
 						a && kn(this, i, a);
 					};
-					r = new An(() => t(Fn), () => t((e) => e.hold_action)), this.cellTrackers.set(n, r);
+					r = new An(() => t(Rn), () => t((e) => e.hold_action)), this.cellTrackers.set(n, r);
 				}
 				return r;
 			}
@@ -2795,7 +2872,7 @@ var Bn = [
 				}, e.tapActive, t);
 			}
 			wrapCell(e, t, n) {
-				let r = Fn(t), i = $(r, this.cellContext(e, t, r) ?? Pn), a = $(t.hold_action, this.cellContext(e, t, t.hold_action) ?? Pn);
+				let r = Rn(t), i = $(r, this.cellContext(e, t, r) ?? Ln), a = $(t.hold_action, this.cellContext(e, t, t.hold_action) ?? Ln);
 				return !i && !a ? n : this.gesture(this.cellTracker(e, t), {
 					tap: a ? "cell-action cell-action--holdable" : "cell-action",
 					hold: "cell-action cell-action--holdable cell-action--hold"
@@ -2809,7 +2886,7 @@ var Bn = [
 						defaultKey: e[0]?.key,
 						deviceId: r.id,
 						deviceName: r.name
-					}, l = $(n.tap_action, In(n.tap_action, c)), u = $(n.hold_action, In(n.hold_action, c));
+					}, l = $(n.tap_action, zn(n.tap_action, c)), u = $(n.hold_action, zn(n.hold_action, c));
 					return this.targets.set(r.id, c), {
 						id: r.id,
 						url: l ? void 0 : sn(n.link, void 0, t.devices[r.id], a),
@@ -2826,73 +2903,81 @@ var Bn = [
 				if (!e || !t) return [];
 				if (t.columns?.length) return t.columns.map(B);
 				let n = xn(e, t.devices, t.platform)[0], r = (t.platform ? Z[t.platform] : void 0) ?? (n ? Q(e, n.id) : void 0);
-				return r ? r.columns.map(B) : n ? Object.keys(X(e, n.id)).slice(0, Nn).map((e) => ({ key: e })) : [];
+				return r ? r.columns.map(B) : n ? Object.keys(X(e, n.id)).slice(0, In).map((e) => ({ key: e })) : [];
 			}
-			renderCell(e, t, n, r) {
-				let i = `text-align: ${r}`;
-				if (!t) return T`<td style=${i}>—</td>`;
-				if (n.key === "ci_state" && !n.attribute) return T`<td style=${i}>
-        ${this.wrapCell(e, n, Pe(t.stateObj.state))}
-      </td>`;
-				let a = T`<span
+			cellContent(e, t, n) {
+				if (!t) return "—";
+				if (n.key === "ci_state" && !n.attribute) return this.wrapCell(e, n, Pe(t.stateObj.state));
+				let r = T`<span
       class="cell ${t.tone || n.color ? "cell--tone" : ""}"
       style="--c: ${t.color}"
       >${t.value}${t.unit ? T`<span class="cell__unit">${t.unit}</span>` : D}${t.trend ? Ie(t.trend) : D}</span
     >`;
-				return T`<td style=${i}>${this.wrapCell(e, n, a)}</td>`;
+				return this.wrapCell(e, n, r);
+			}
+			nameContent(e) {
+				return T`<span class="name__content"
+      >${this.config?.show_status ? Fe(e.statusColor) : D}<span class="name__text"
+        >${this.renderName(e)}</span
+      ></span
+    >`;
+			}
+			renderTable(e, t, n, r) {
+				let { hass: i, config: a } = this;
+				if (!i || !a) return T``;
+				let o = t.map((t) => Bn(t, e));
+				return T`<table>
+      <thead>
+        <tr>
+          <th>${a.device_title?.trim() || F(i, "device")}</th>
+          ${n.map((e, t) => T`<th
+                title=${e.title}
+                style=${[`text-align: ${o[t] ?? "left"}`, e.color ? `color: ${e.color}` : ""].filter(Boolean).join("; ")}
+              >
+                ${r === "text" ? D : e.icon}${r === "icon" ? D : e.title}
+              </th>`)}
+        </tr>
+      </thead>
+      <tbody>
+        ${e.map((e) => T`<tr>
+              <td class="name">${this.nameContent(e)}</td>
+              ${t.map((t, n) => T`<td style="text-align: ${o[n] ?? "left"}">
+                    ${this.cellContent(e.id, e.views.get(V(t)), t)}
+                  </td>`)}
+            </tr>`)}
+      </tbody>
+    </table>`;
 			}
 			renderContent() {
 				let { hass: e, config: t } = this;
 				if (!e || !t) return T``;
-				let n = this.columnSpecs(), r = t.sort_by ?? "name", i = t.sort_order === "desc" ? -1 : 1, a = this.rows(n).sort((e, t) => zn(e, t, r, i));
+				let n = this.columnSpecs(), r = t.sort_by ?? "name", i = t.sort_order === "desc" ? -1 : 1, a = this.rows(n).sort((e, t) => Hn(e, t, r, i));
 				if (a.length === 0) return this.renderMessage(t.devices?.length || t.platform ? "no_devices" : "choose_devices");
-				let o = t.column_titles ?? "text", s = n.map((e) => Ln(e, a)), c = n.map((t) => {
+				let o = t.column_titles ?? "text", s = n.map((t) => {
 					let n = V(t), r = a.map((e) => e.views.get(n)).find((e) => e !== void 0);
 					return {
-						text: t.name ?? r?.entityLabel ?? H(t.key),
+						title: t.name ?? r?.entityLabel ?? H(t.key),
 						icon: r ? rn(e, t.icon ? {
 							...r,
 							icon: t.icon
 						} : r) : D,
 						color: t.title_color ? U(t.title_color) : void 0
 					};
-				}), l = t.name?.trim();
+				}), c = t.name?.trim();
 				return T`<ha-card>
-      ${l ? T`<div class="header">
-              <div class="title"><span class="name">${l}</span></div>
+      ${c ? T`<div class="header">
+              <div class="title"><span class="name">${c}</span></div>
             </div>` : D}
       <div class="scroll" style="max-height: ${t.max_height ?? 400}px">
-        <table>
-          <thead>
-            <tr>
-              <th>${t.device_title?.trim() || F(e, "device")}</th>
-              ${c.map((e, t) => T`<th
-                    title=${e.text}
-                    style=${[`text-align: ${s[t] ?? "left"}`, e.color ? `color: ${e.color}` : ""].filter(Boolean).join("; ")}
-                  >
-                    ${o === "text" ? D : e.icon}${o === "icon" ? D : e.text}
-                  </th>`)}
-            </tr>
-          </thead>
-          <tbody>
-            ${a.map((e) => T`<tr>
-                  <td class="name">
-                    <span class="name__content"
-                      >${t.show_status ? Fe(e.statusColor) : D}<span
-                        class="name__text"
-                        >${this.renderName(e)}</span
-                      ></span
-                    >
-                  </td>
-                  ${n.map((t, n) => this.renderCell(e.id, e.views.get(V(t)), t, s[n] ?? "left"))}
-                </tr>`)}
-          </tbody>
-        </table>
+        ${t.layout === "stacked" ? Nn(a.map((e) => ({
+					name: this.nameContent(e),
+					values: n.map((t) => this.cellContent(e.id, e.views.get(V(t)), t))
+				})), s, o) : this.renderTable(a, n, s, o)}
       </div>
     </ha-card>`;
 			}
 		},
-		editorTag: `${Mn}-editor`,
+		editorTag: `${Fn}-editor`,
 		editorCtor: jn,
 		name: "Devices",
 		description: "Several devices as a sortable table with selectable columns. GitHub Pulse and YouTrack come with defaults."
@@ -2900,12 +2985,12 @@ var Bn = [
 	nn,
 	Tn
 ];
-function Vn(e, t) {
+function Wn(e, t) {
 	customElements.get(e) || customElements.define(e, t);
 }
-function Hn(e = Bn) {
+function Gn(e = Un) {
 	window.customCards ??= [];
-	for (let t of e) Vn(t.tag, t.ctor), t.editorTag && t.editorCtor && Vn(t.editorTag, t.editorCtor), window.customCards.some((e) => e.type === t.tag) || window.customCards.push({
+	for (let t of e) Wn(t.tag, t.ctor), t.editorTag && t.editorCtor && Wn(t.editorTag, t.editorCtor), window.customCards.some((e) => e.type === t.tag) || window.customCards.push({
 		type: t.tag,
 		name: t.name,
 		description: t.description,
@@ -2913,5 +2998,5 @@ function Hn(e = Bn) {
 	});
 }
 // src/index.ts
-Hn();
-export { Hn as registerCards };
+Gn();
+export { Gn as registerCards };

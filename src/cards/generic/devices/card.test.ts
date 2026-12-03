@@ -537,6 +537,19 @@ describe("hoc-devices-card with other integrations", () => {
   });
 });
 
+function collect(root: ShadowRoot, type: string): CustomEvent[] {
+  const received: CustomEvent[] = [];
+  root.host.addEventListener(type, (event) => received.push(event as CustomEvent));
+  return received;
+}
+
+function press(title: HTMLElement, ms: number): void {
+  title.dispatchEvent(new Event("pointerdown"));
+  vi.advanceTimersByTime(ms);
+  title.dispatchEvent(new Event("pointerup"));
+  title.click();
+}
+
 describe("hoc-devices-card actions", () => {
   const linked: Repo[] = REPOS.map((repo) => ({ ...repo, url: `https://example.com/${repo.id}` }));
 
@@ -546,19 +559,6 @@ describe("hoc-devices-card actions", () => {
       (candidate) => candidate.querySelector(".name")?.textContent?.trim() === name,
     );
     return row?.querySelector(".name .action") as HTMLElement;
-  }
-
-  function collect(root: ShadowRoot, type: string): CustomEvent[] {
-    const received: CustomEvent[] = [];
-    root.host.addEventListener(type, (event) => received.push(event as CustomEvent));
-    return received;
-  }
-
-  function press(title: HTMLElement, ms: number): void {
-    title.dispatchEvent(new Event("pointerdown"));
-    vi.advanceTimersByTime(ms);
-    title.dispatchEvent(new Event("pointerup"));
-    title.click();
   }
 
   it("opens more-info of the first column's entity on tap and drops the link", async () => {
@@ -856,5 +856,78 @@ describe("hoc-devices-card cell formats and actions", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("hoc-devices-card stacked layout", () => {
+  const stacked = (config: Record<string, unknown> = {}) =>
+    mount(REPOS, { layout: "stacked", ...config });
+
+  it("renders one block per device in sort order instead of the table", async () => {
+    const { root } = await stacked();
+    expect(root.querySelector("table")).toBeNull();
+    const names = [...root.querySelectorAll(".stack__name")].map((el) => el.textContent?.trim());
+    expect(names).toEqual(["alpha", "bravo", "charlie"]);
+    expect(root.querySelectorAll(".stack__row:first-child .stack__item")).toHaveLength(4);
+  });
+
+  it("labels each value with its column title", async () => {
+    const { root } = await stacked({ columns: ["stars"] });
+    expect(root.querySelector(".stack__label")?.textContent?.trim()).toBe("Stars");
+    expect(root.querySelector(".stack__value")?.textContent?.trim()).toBe("50");
+    expect(root.querySelector(".stack__label ha-icon, .stack__label ha-state-icon")).toBeNull();
+  });
+
+  const starred = [{ key: "stars", icon: "mdi:star", title_color: "pink" }];
+
+  it("shows an icon with tooltip and hidden title for icon titles", async () => {
+    const { root } = await stacked({ column_titles: "icon", columns: starred });
+    const item = root.querySelector(".stack__item");
+    expect(item?.getAttribute("title")).toBe("Stars");
+    expect(item?.querySelector(".stack__label ha-icon")?.getAttribute("icon")).toBe("mdi:star");
+    expect(item?.querySelector(".visually-hidden")?.textContent).toBe("Stars");
+    expect(item?.querySelector(".stack__label")?.getAttribute("style")).toContain(
+      "var(--pink-color)",
+    );
+  });
+
+  it("shows icon and text for icon_text titles", async () => {
+    const { root } = await stacked({ column_titles: "icon_text", columns: starred });
+    const label = root.querySelector(".stack__label");
+    expect(label?.querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:star");
+    expect(label?.textContent?.trim()).toBe("Stars");
+    expect(root.querySelector(".visually-hidden")).toBeNull();
+  });
+
+  it("falls back to the title text when a column has no value on any device", async () => {
+    const { root } = await stacked({ column_titles: "icon", columns: ["nope"] });
+    expect(root.querySelector(".stack__label")?.textContent?.trim()).toBe("Nope");
+    expect(root.querySelector(".stack__value")?.textContent?.trim()).toBe("—");
+    expect(root.querySelector(".visually-hidden")).toBeNull();
+  });
+
+  it("keeps status dot, link and cell actions", async () => {
+    const linked = REPOS.map((repo) => ({ ...repo, url: `https://example.com/${repo.id}` }));
+    const { root } = await mount(linked, { layout: "stacked", show_status: true, link: "device" });
+    expect(root.querySelector(".stack__name .dot")).not.toBeNull();
+    expect(root.querySelector(".stack__name a")?.getAttribute("href")).toMatch(
+      /^https:\/\/example\.com\//,
+    );
+    const received = collect(root, "hass-more-info");
+    (root.querySelector(".stack__value .cell-action") as HTMLElement).click();
+    expect(received).toHaveLength(1);
+  });
+
+  it("runs the name's tap action", async () => {
+    const { root } = await stacked({ tap_action: { action: "more-info" } });
+    const received = collect(root, "hass-more-info");
+    (root.querySelector(".stack__name .action") as HTMLElement).click();
+    expect(received).toHaveLength(1);
+  });
+
+  it("keeps the table for layout table", async () => {
+    const { root } = await mount(REPOS, { layout: "table" });
+    expect(root.querySelector("table")).not.toBeNull();
+    expect(root.querySelector(".stack")).toBeNull();
   });
 });

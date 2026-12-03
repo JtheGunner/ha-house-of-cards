@@ -30,9 +30,12 @@ import { evaluateStatus, type StatusRule } from "../../../core/status";
 import type { HomeAssistant } from "../../../core/types";
 import type { CardDefinition } from "../../../registry";
 import { DevicesEditor } from "./editor";
+import { renderStacked, stackedStyles, type ColumnTitles, type StackedColumn } from "./stacked";
 
 export const DEVICES_CARD_TAG = "hoc-devices-card";
 const GENERIC_COLUMN_COUNT = 4;
+
+export type DevicesLayout = "auto" | "table" | "stacked";
 
 export interface DevicesConfig extends BaseConfig {
   /** The devices to list. Without any, every device of `platform` is listed. */
@@ -51,7 +54,9 @@ export interface DevicesConfig extends BaseConfig {
   /** Show the part after the last `/` of a name, such as `repo` instead of `owner/repo`. */
   shorten_names?: boolean;
   /** What the column titles show. Defaults to `text`. */
-  column_titles?: "text" | "icon" | "icon_text";
+  column_titles?: ColumnTitles;
+  /** `stacked` shows a block per device instead of the table. Defaults to `auto`. */
+  layout?: DevicesLayout;
   /** A status dot before each name. Off by default. */
   show_status?: boolean;
   /** Rules for the dot; the first match wins. Replaces the integration's default. */
@@ -133,6 +138,7 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
   static override styles = [
     ...HocBaseCard.styles,
     headerStyles,
+    stackedStyles,
     css`
       ha-card {
         overflow: hidden;
@@ -410,18 +416,10 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
       .map((key) => ({ key }));
   }
 
-  private renderCell(
-    deviceId: string,
-    view: FieldView | undefined,
-    spec: FieldSpec,
-    align: Alignment,
-  ): TemplateResult {
-    const style = `text-align: ${align}`;
-    if (!view) return html`<td style=${style}>—</td>`;
+  private cellContent(deviceId: string, view: FieldView | undefined, spec: FieldSpec): unknown {
+    if (!view) return "—";
     if (spec.key === "ci_state" && !spec.attribute) {
-      return html`<td style=${style}>
-        ${this.wrapCell(deviceId, spec, statusDot(view.stateObj.state))}
-      </td>`;
+      return this.wrapCell(deviceId, spec, statusDot(view.stateObj.state));
     }
     const content = html`<span
       class="cell ${view.tone || spec.color ? "cell--tone" : ""}"
@@ -430,7 +428,63 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
         view.trend ? trendArrow(view.trend) : nothing
       }</span
     >`;
-    return html`<td style=${style}>${this.wrapCell(deviceId, spec, content)}</td>`;
+    return this.wrapCell(deviceId, spec, content);
+  }
+
+  private nameContent(row: Row): TemplateResult {
+    return html`<span class="name__content"
+      >${this.config?.show_status ? colorDot(row.statusColor) : nothing}<span class="name__text"
+        >${this.renderName(row)}</span
+      ></span
+    >`;
+  }
+
+  private renderTable(
+    rows: Row[],
+    specs: FieldSpec[],
+    headers: StackedColumn[],
+    titles: ColumnTitles,
+  ): TemplateResult {
+    const { hass, config } = this;
+    if (!hass || !config) return html``;
+    const aligns = specs.map((spec) => columnAlignment(spec, rows));
+    return html`<table>
+      <thead>
+        <tr>
+          <th>${config.device_title?.trim() || t(hass, "device")}</th>
+          ${headers.map(
+            (header, index) =>
+              html`<th
+                title=${header.title}
+                style=${[
+                  `text-align: ${aligns[index] ?? "left"}`,
+                  header.color ? `color: ${header.color}` : "",
+                ]
+                  .filter(Boolean)
+                  .join("; ")}
+              >
+                ${titles === "text" ? nothing : header.icon}${
+                  titles === "icon" ? nothing : header.title
+                }
+              </th>`,
+          )}
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(
+          (row) =>
+            html`<tr>
+              <td class="name">${this.nameContent(row)}</td>
+              ${specs.map(
+                (spec, index) =>
+                  html`<td style="text-align: ${aligns[index] ?? "left"}">
+                    ${this.cellContent(row.id, row.views.get(fieldId(spec)), spec)}
+                  </td>`,
+              )}
+            </tr>`,
+        )}
+      </tbody>
+    </table>`;
   }
 
   protected renderContent(): TemplateResult {
@@ -447,14 +501,13 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
     }
 
     const titles = config.column_titles ?? "text";
-    const aligns = specs.map((spec) => columnAlignment(spec, rows));
-    const headers = specs.map((spec) => {
+    const headers = specs.map((spec): StackedColumn => {
       const id = fieldId(spec);
       const view = rows
         .map((row) => row.views.get(id))
         .find((candidate) => candidate !== undefined);
       return {
-        text: spec.name ?? view?.entityLabel ?? humanize(spec.key),
+        title: spec.name ?? view?.entityLabel ?? humanize(spec.key),
         icon: view ? fieldIcon(hass, spec.icon ? { ...view, icon: spec.icon } : view) : nothing,
         color: spec.title_color ? colorValue(spec.title_color) : undefined,
       };
@@ -470,45 +523,20 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
           : nothing
       }
       <div class="scroll" style="max-height: ${config.max_height ?? 400}px">
-        <table>
-          <thead>
-            <tr>
-              <th>${config.device_title?.trim() || t(hass, "device")}</th>
-              ${headers.map(
-                (header, index) =>
-                  html`<th
-                    title=${header.text}
-                    style=${[
-                      `text-align: ${aligns[index] ?? "left"}`,
-                      header.color ? `color: ${header.color}` : "",
-                    ]
-                      .filter(Boolean)
-                      .join("; ")}
-                  >
-                    ${titles === "text" ? nothing : header.icon}${
-                      titles === "icon" ? nothing : header.text
-                    }
-                  </th>`,
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.map(
-              (row) =>
-                html`<tr>
-                  <td class="name">
-                    <span class="name__content"
-                      >${config.show_status ? colorDot(row.statusColor) : nothing}<span
-                        class="name__text"
-                        >${this.renderName(row)}</span
-                      ></span
-                    >
-                  </td>
-                  ${specs.map((spec, index) => this.renderCell(row.id, row.views.get(fieldId(spec)), spec, aligns[index] ?? "left"))}
-                </tr>`,
-            )}
-          </tbody>
-        </table>
+        ${
+          config.layout === "stacked"
+            ? renderStacked(
+                rows.map((row) => ({
+                  name: this.nameContent(row),
+                  values: specs.map((spec) =>
+                    this.cellContent(row.id, row.views.get(fieldId(spec)), spec),
+                  ),
+                })),
+                headers,
+                titles,
+              )
+            : this.renderTable(rows, specs, headers, titles)
+        }
       </div>
     </ha-card>`;
   }
