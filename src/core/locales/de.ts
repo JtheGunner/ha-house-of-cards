@@ -109,4 +109,11 @@ export const de: Record<LocaleKey, string> = {
   state_pending: "Warnung",
   state_failure: "Fehler",
   state_none: "Kein Status",
+  editor_selection: "Angezeigte Geräte",
+  selection_devices: "Geräte wählen",
+  selection_filter: "Filtern",
+  editor_filter: "Filter-Regeln",
+  editor_filter_match: "Ein Gerät muss erfüllen",
+  filter_match_all: "Alle Regeln",
+  filter_match_any: "Mindestens eine Regel",
 };

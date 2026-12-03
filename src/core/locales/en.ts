@@ -107,6 +107,13 @@ export const en = {
   state_pending: "Warning",
   state_failure: "Error",
   state_none: "No status",
+  editor_selection: "Listed devices",
+  selection_devices: "Choose devices",
+  selection_filter: "Filter",
+  editor_filter: "Filter rules",
+  editor_filter_match: "A device has to match",
+  filter_match_all: "All rules",
+  filter_match_any: "At least one rule",
 } as const;
 
 export type LocaleKey = keyof typeof en;
