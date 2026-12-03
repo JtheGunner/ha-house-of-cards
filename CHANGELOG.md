@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- `hoc-devices-card`: a stacked layout with one block per device for narrow cards, so phones need no horizontal scrolling. It is used automatically while the table is wider than the card; `layout: table` or `layout: stacked` forces one, also in the visual editor.
+- `hoc-devices-card`: a stacked layout for narrow cards, so phones need no horizontal scrolling: each device is its name and a line of icons and values, explained by a legend above the list. It is used automatically while the table is wider than the card; `layout: table` or `layout: stacked` forces one, also in the visual editor.
 - `hoc-devices-card`: `format` on a column writes values as a `number` (`decimals`, `grouping`, `unit`), as plain `text` (left-aligned unless `align` is set) or as a `date` (`short`, `long` or `relative`, in the Home Assistant language). A value that does not fit the format is shown as before; sorting keeps using the underlying value.
 - `hoc-devices-card`: `tap_action` and `hold_action` on a column act on the cell's own sensor (`entity` names another sensor of the device), with `more-info`, `none` and `fire-dom-event` and the usual placeholders. Cells with a value now open the more-info popup on a tap by default; `tap_action: { action: none }` turns it off. The visual editor offers the format and the action kind per column.
 - `hoc-devices-card`: `filter` lists only the devices of `platform` whose values match its rules (`field`, `operator`, `value`), all of them or, with `filter_match: any`, at least one. It is the alternative to `devices` and is ignored while `devices` is set. The visual editor switches between choosing devices and filtering.
