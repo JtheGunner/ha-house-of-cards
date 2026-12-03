@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fixtureHass, type FixtureEntity } from "../../../../test/fixtures/hass";
 import { registerCards } from "../../../registry";
 import { DevicesCard, devicesCardDefinition } from "./card";
@@ -929,5 +929,118 @@ describe("hoc-devices-card stacked layout", () => {
     const { root } = await mount(REPOS, { layout: "table" });
     expect(root.querySelector("table")).not.toBeNull();
     expect(root.querySelector(".stack")).toBeNull();
+  });
+});
+
+describe("hoc-devices-card automatic layout", () => {
+  const size = { offsetWidth: 0, scrollWidth: 0 };
+  let resize: () => void = () => undefined;
+  const disconnect = vi.fn();
+
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(
+      () => size.offsetWidth,
+    );
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(
+      () => size.offsetWidth,
+    );
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(
+      () => size.scrollWidth,
+    );
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe(): void {}
+        disconnect = disconnect;
+      },
+    );
+    vi.stubGlobal("requestAnimationFrame", (callback: () => void) => callback());
+    disconnect.mockClear();
+  });
+
+  afterEach(() => {
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const resizeTo = (offsetWidth: number, scrollWidth: number) =>
+    Object.assign(size, { offsetWidth, scrollWidth });
+
+  async function settle(root: ShadowRoot): Promise<void> {
+    const card = root.host as DevicesCard;
+    await card.updateComplete;
+    await card.updateComplete;
+  }
+
+  const shown = (root: ShadowRoot) => (root.querySelector(".stack") ? "stacked" : "table");
+
+  it("stacks a table wider than the card and goes back when there is room", async () => {
+    resizeTo(360, 520);
+    const { root } = await mount(REPOS);
+    await settle(root);
+    expect(shown(root)).toBe("stacked");
+    expect(root.querySelector("table")).toBeNull();
+
+    resizeTo(600, 600);
+    resize();
+    await settle(root);
+    expect(shown(root)).toBe("table");
+  });
+
+  it("measures again after a config change", async () => {
+    resizeTo(360, 520);
+    const { root } = await mount(REPOS);
+    await settle(root);
+
+    resizeTo(360, 360);
+    (root.host as DevicesCard).setConfig({
+      type: "custom:hoc-devices-card",
+      platform: P,
+      columns: ["stars"],
+    } as never);
+    await settle(root);
+    expect(shown(root)).toBe("table");
+  });
+
+  it("never switches with layout table", async () => {
+    resizeTo(360, 520);
+    const { root } = await mount(REPOS, { layout: "table" });
+    await settle(root);
+    expect(shown(root)).toBe("table");
+  });
+
+  it("measures rows that appear after the first render", async () => {
+    resizeTo(360, 520);
+    const { root } = await mount([]);
+    const card = root.host as DevicesCard;
+    expect(root.querySelector(".message")).not.toBeNull();
+
+    card.hass = fixtureHass({
+      devices: REPOS.map((repo) => ({ id: repo.id, name: repo.name })),
+      entities: REPOS.flatMap(repoEntities),
+    });
+    await settle(root);
+    expect(shown(root)).toBe("stacked");
+  });
+
+  it("shows the table without ResizeObserver", async () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    resizeTo(360, 520);
+    const { root } = await mount(REPOS);
+    await settle(root);
+    expect(shown(root)).toBe("table");
+  });
+
+  it("disconnects the observer when removed", async () => {
+    resizeTo(600, 600);
+    const { root } = await mount(REPOS);
+    await settle(root);
+    disconnect.mockClear();
+    root.host.remove();
+    expect(disconnect).toHaveBeenCalled();
   });
 });

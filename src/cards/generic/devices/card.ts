@@ -30,6 +30,7 @@ import { evaluateStatus, type StatusRule } from "../../../core/status";
 import type { HomeAssistant } from "../../../core/types";
 import type { CardDefinition } from "../../../registry";
 import { DevicesEditor } from "./editor";
+import { nextLayout, TABLE_STATE, type LayoutState } from "./layout";
 import { renderStacked, stackedStyles, type ColumnTitles, type StackedColumn } from "./stacked";
 
 export const DEVICES_CARD_TAG = "hoc-devices-card";
@@ -55,7 +56,10 @@ export interface DevicesConfig extends BaseConfig {
   shorten_names?: boolean;
   /** What the column titles show. Defaults to `text`. */
   column_titles?: ColumnTitles;
-  /** `stacked` shows a block per device instead of the table. Defaults to `auto`. */
+  /**
+   * `stacked` shows a block per device instead of the table; `auto`, the default, does so while
+   * the table is wider than the card.
+   */
   layout?: DevicesLayout;
   /** A status dot before each name. Off by default. */
   show_status?: boolean;
@@ -235,6 +239,15 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
     `,
   ];
 
+  static override properties = {
+    ...HocBaseCard.properties,
+    layoutState: { state: true },
+  };
+
+  private layoutState: LayoutState = TABLE_STATE;
+  private resizeObserver: ResizeObserver | undefined;
+  private observed: Element | undefined;
+
   static getConfigElement(): HTMLElement {
     return document.createElement(`${DEVICES_CARD_TAG}-editor`);
   }
@@ -256,6 +269,57 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
   private readonly cellTrackers = new Map<string, GestureTracker>();
   /** The latest spec of every cell, read when its gesture fires. */
   private readonly cellSpecs = new Map<string, FieldSpec>();
+
+  override setConfig(config: DevicesConfig): void {
+    super.setConfig(config);
+    // Other columns need another width, so the table has to be measured again.
+    this.layoutState = TABLE_STATE;
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // A card that is attached again has to observe its content again.
+    this.requestUpdate();
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.resizeObserver?.disconnect();
+    this.observed = undefined;
+  }
+
+  /** Measures after every render too, because new values can widen the table. */
+  protected override updated(): void {
+    this.observeContent();
+    this.measure();
+  }
+
+  private get isAutoLayout(): boolean {
+    return (this.config?.layout ?? "auto") === "auto";
+  }
+
+  private get isStacked(): boolean {
+    return this.config?.layout === "stacked" || (this.isAutoLayout && this.layoutState.stacked);
+  }
+
+  private observeContent(): void {
+    if (typeof ResizeObserver === "undefined") return;
+    const element = this.renderRoot.querySelector(".scroll") ?? undefined;
+    if (element === this.observed) return;
+    this.resizeObserver?.disconnect();
+    this.observed = element;
+    if (!element) return;
+    // Switching inside the callback would raise "ResizeObserver loop" errors.
+    this.resizeObserver ??= new ResizeObserver(() => requestAnimationFrame(() => this.measure()));
+    this.resizeObserver.observe(element);
+  }
+
+  private measure(): void {
+    // Without a ResizeObserver a stacked card could never return to the table.
+    if (!this.isAutoLayout || typeof ResizeObserver === "undefined") return;
+    const element = this.renderRoot.querySelector<HTMLElement>(".scroll");
+    if (element) this.layoutState = nextLayout(this.layoutState, element);
+  }
 
   private run(deviceId: string, action: CardAction | undefined): void {
     const target = this.targets.get(deviceId);
@@ -524,7 +588,7 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
       }
       <div class="scroll" style="max-height: ${config.max_height ?? 400}px">
         ${
-          config.layout === "stacked"
+          this.isStacked
             ? renderStacked(
                 rows.map((row) => ({
                   name: this.nameContent(row),
