@@ -24,6 +24,8 @@ sort_order: desc
 | `device_title`  | `Device`                                              | Title of the name column                                                                                                                                      |
 | `platform`      | none                                                  | An integration, such as `github_pulse` or `youtrack`. Lists every device of it.                                                                               |
 | `devices`       | none                                                  | List of devices. When set, only these are listed, of any integration.                                                                                         |
+| `filter`        | none                                                  | Rules a device of `platform` has to match to be listed, see [Filter](#filter). Ignored while `devices` is set.                                                |
+| `filter_match`  | `all`                                                 | `all`: every rule has to match. `any`: one is enough.                                                                                                         |
 | `columns`       | the integration's preset, else the first four sensors | Sensors and attributes to show                                                                                                                                |
 | `sort_by`       | `name`                                                | `name` or any column, such as `stars` or `latest_release:downloads`                                                                                           |
 | `sort_order`    | `asc`                                                 | `asc` or `desc`. Missing values always sort last.                                                                                                             |
@@ -171,6 +173,39 @@ hold_action:
 - A hold does not also count as a tap. A hold needs a pointer, so a name with only a `hold_action` has no keyboard shortcut.
 - A `more-info` action on a device without entities does nothing, and the name stays a link or plain text.
 - `fire-dom-event` needs [browser_mod](https://github.com/thomasloven/hass-browser_mod) for the popup. The visual editor offers `none` and `more-info`; `fire-dom-event` is written in YAML and stays untouched when you edit other options.
+
+## Filter
+
+Instead of choosing devices, `filter` lists the devices of `platform` by their values. The list follows the values: rows appear and disappear as they change, and new devices show up on their own.
+
+```yaml
+type: custom:hoc-devices-card
+platform: youtrack
+filter:
+  - field: issues_overdue
+    operator: ">"
+    value: 0
+  - field: issues_critical_open
+    operator: ">"
+    value: 0
+filter_match: any
+```
+
+A rule has these keys:
+
+| Key        | Default  | Description                                   |
+| ---------- | -------- | --------------------------------------------- |
+| `field`    | required | A sensor key or `sensor:attribute`            |
+| `operator` | `=`      | `=`, `!=`, `>`, `>=`, `<`, `<=` or `contains` |
+| `value`    | empty    | What the value is compared with               |
+
+- Values are compared like the [status rules](#status): numbers as numbers, text without regard to case.
+- A device whose sensor or attribute is missing or unavailable does not match the rule, not even with `!=`.
+- The filter needs `platform` and is ignored while `devices` is set. An empty filter lists every device.
+- The default columns do not depend on the filter.
+- When no device matches, the card says so.
+
+In the visual editor, choose an integration and switch **Listed devices** to **Filter**. Switching removes the device list, or the rules when you switch back.
 
 ## Status
 

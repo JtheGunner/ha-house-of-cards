@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateStatus, parseStatusState, type StatusRule } from "./status";
+import { evaluateStatus, matchesFilter, parseStatusState, type StatusRule } from "./status";
 import type { ResolvedEntities } from "./resolver";
 
 function entities(): ResolvedEntities {
@@ -97,5 +97,37 @@ describe("evaluateStatus", () => {
 
   it("returns no status without rules", () => {
     expect(evaluateStatus([], entities())).toEqual({});
+  });
+});
+
+describe("matchesFilter", () => {
+  const overdue = { field: "issues_overdue", operator: ">" as const, value: 0 };
+  const passing = { field: "ci_state", value: "success" };
+
+  it("requires every condition by default", () => {
+    expect(matchesFilter([overdue], undefined, entities())).toBe(true);
+    expect(matchesFilter([overdue, passing], undefined, entities())).toBe(false);
+    expect(matchesFilter([overdue, passing], "all", entities())).toBe(false);
+  });
+
+  it("requires one condition with any", () => {
+    expect(matchesFilter([passing, overdue], "any", entities())).toBe(true);
+    expect(matchesFilter([passing], "any", entities())).toBe(false);
+  });
+
+  it("matches everything without conditions", () => {
+    expect(matchesFilter([], "all", entities())).toBe(true);
+    expect(matchesFilter([], "any", entities())).toBe(true);
+  });
+
+  it("compares an attribute", () => {
+    const seven = { field: "latest_release:n", operator: ">=" as const, value: "7" };
+    expect(matchesFilter([seven], "all", entities())).toBe(true);
+  });
+
+  it("never matches a missing or unavailable value, not even with !=", () => {
+    for (const field of ["nothing", "broken", "latest_release:nothing"]) {
+      expect(matchesFilter([{ field, operator: "!=", value: "x" }], "all", entities())).toBe(false);
+    }
   });
 });

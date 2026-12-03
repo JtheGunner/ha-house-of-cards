@@ -53,7 +53,7 @@ async function mount(repos: Repo[], config: Record<string, unknown> = {}) {
   await card.updateComplete;
   const root = card.shadowRoot as ShadowRoot;
   const names = [...root.querySelectorAll("tbody tr .name")].map((el) => el.textContent?.trim());
-  return { root, names, text: root.textContent?.replace(/\s+/g, " ") ?? "" };
+  return { root, card, hass, names, text: root.textContent?.replace(/\s+/g, " ") ?? "" };
 }
 
 const REPOS: Repo[] = [
@@ -61,6 +61,108 @@ const REPOS: Repo[] = [
   { id: "r2", name: "alpha", stars: "50", ci: "failure", commits: "2", release: "v2" },
   { id: "r3", name: "charlie", stars: "unavailable", ci: "pending", commits: "30", release: "v3" },
 ];
+
+describe("hoc-devices-card filter", () => {
+  const active = { field: "commits_this_month", operator: ">", value: 5 };
+  const failing = { field: "ci_state", value: "failure" };
+
+  it("lists only the devices of the integration that match", async () => {
+    const { names } = await mount(REPOS, { filter: [active] });
+    expect(names).toEqual(["bravo", "charlie"]);
+  });
+
+  it("requires every rule by default and one with filter_match any", async () => {
+    const all = await mount(REPOS, { filter: [active, failing] });
+    expect(all.names).toEqual([]);
+    const any = await mount(REPOS, { filter: [active, failing], filter_match: "any" });
+    expect(any.names).toEqual(["alpha", "bravo", "charlie"]);
+  });
+
+  it("keeps the account device hidden even when it matches", async () => {
+    const { names } = await mount(REPOS, {
+      filter: [{ field: "contributions_this_month", operator: ">", value: 0 }],
+    });
+    expect(names).toEqual([]);
+  });
+
+  it("leaves out a device whose value is unavailable", async () => {
+    const { names } = await mount(REPOS, {
+      filter: [{ field: "stars", operator: "!=", value: "1" }],
+    });
+    expect(names).toEqual(["alpha", "bravo"]);
+  });
+
+  it("ignores the filter while devices are chosen", async () => {
+    const { names } = await mount(REPOS, { devices: ["r2"], platform: P, filter: [active] });
+    expect(names).toEqual(["alpha"]);
+  });
+
+  it("applies the filter when the devices list is empty", async () => {
+    const { names } = await mount(REPOS, { devices: [], platform: P, filter: [active] });
+    expect(names).toEqual(["bravo", "charlie"]);
+  });
+
+  it("ignores the filter without a platform", async () => {
+    const { text } = await mount(REPOS, { devices: [], filter: [active] });
+    expect(text).toContain("Choose devices or an integration");
+  });
+
+  it("lists every device for an empty filter or rules without a field", async () => {
+    for (const filter of [[], [{ value: 1 }], "commits_this_month"]) {
+      const { names } = await mount(REPOS, { filter });
+      expect(names).toEqual(["alpha", "bravo", "charlie"]);
+    }
+  });
+
+  it("says that no device matches the filter", async () => {
+    const { text } = await mount(REPOS, {
+      filter: [{ field: "stars", operator: ">", value: 1000 }],
+    });
+    expect(text).toContain("No device matches the filter");
+  });
+
+  it("says there are no devices when the integration has none", async () => {
+    const { text } = await mount([], { filter: [active] });
+    expect(text).toContain("No devices");
+  });
+
+  it("adds and removes rows as values change", async () => {
+    const { root, card, hass } = await mount(REPOS, { filter: [active] });
+    const id = "sensor.github_pulse_r2_commits_this_month";
+    card.hass = {
+      ...hass,
+      states: { ...hass.states, [id]: { entity_id: id, state: "99", attributes: {} } },
+    };
+    await card.updateComplete;
+    const names = [...root.querySelectorAll("tbody tr .name")].map((el) => el.textContent?.trim());
+    expect(names).toEqual(["alpha", "bravo", "charlie"]);
+  });
+
+  it("takes the default columns of an unknown integration from the unfiltered devices", async () => {
+    const hass = fixtureHass({
+      devices: [
+        { id: "a", name: "alpha" },
+        { id: "b", name: "bravo" },
+      ],
+      entities: [
+        { platform: "other", deviceId: "a", translationKey: "first", state: "0" },
+        { platform: "other", deviceId: "b", translationKey: "first", state: "1" },
+        { platform: "other", deviceId: "b", translationKey: "second", state: "2" },
+      ],
+    });
+    const card = document.createElement("hoc-devices-card") as DevicesCard;
+    card.setConfig({
+      type: "custom:hoc-devices-card",
+      platform: "other",
+      filter: [{ field: "first", value: 1 }],
+    } as never);
+    card.hass = hass;
+    document.body.append(card);
+    await card.updateComplete;
+    const headers = card.shadowRoot?.querySelectorAll("thead th");
+    expect(headers).toHaveLength(2);
+  });
+});
 
 describe("hoc-devices-card", () => {
   it("all lists every repository device but not the account device", async () => {

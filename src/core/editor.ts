@@ -238,47 +238,61 @@ export function actionSelector(
   return { name, selector: { select: { mode: "dropdown", options } } };
 }
 
-/** Rules of a card's status, edited as objects like the field lists. */
+/** The form fields of one condition: a sensor, a comparison and a value. */
+function conditionFields(
+  hass: HomeAssistant | undefined,
+  options: FieldOption[],
+): Record<string, unknown> {
+  const label = (key: string) => (hass ? editorLabel(hass, key) : key);
+  return {
+    field: {
+      label: label("field"),
+      required: true,
+      selector: { select: { mode: "dropdown", custom_value: true, options } },
+    },
+    operator: {
+      label: label("operator"),
+      selector: {
+        select: {
+          mode: "dropdown",
+          options: STATUS_OPERATORS.map((value) => ({ value, label: value })),
+        },
+      },
+    },
+    value: { label: label("value"), selector: { text: {} } },
+  };
+}
+
+/** A list of rules, edited as objects like the field lists. */
+function rulesSelector(name: string, fields: Record<string, unknown>): FormSchemaItem {
+  return { name, selector: { object: { multiple: true, label_field: "field", fields } } };
+}
+
+/** Rules of a card's status: a condition and the status it stands for. */
 export function statusSelector(
   hass: HomeAssistant | undefined,
   options: FieldOption[],
 ): FormSchemaItem {
-  const label = (key: string) => (hass ? editorLabel(hass, key) : key);
   const states = STATUS_STATES.map((value) => ({
     value,
     label: hass ? t(hass, `state_${value}` as LocaleKey) : value,
   }));
-  return {
-    name: "status",
-    selector: {
-      object: {
-        multiple: true,
-        label_field: "field",
-        fields: {
-          field: {
-            label: label("field"),
-            required: true,
-            selector: { select: { mode: "dropdown", custom_value: true, options } },
-          },
-          operator: {
-            label: label("operator"),
-            selector: {
-              select: {
-                mode: "dropdown",
-                options: STATUS_OPERATORS.map((value) => ({ value, label: value })),
-              },
-            },
-          },
-          value: { label: label("value"), selector: { text: {} } },
-          state: {
-            label: label("state"),
-            required: true,
-            selector: { select: { mode: "dropdown", options: states } },
-          },
-        },
-      },
+  return rulesSelector("status", {
+    ...conditionFields(hass, options),
+    state: {
+      label: hass ? editorLabel(hass, "state") : "state",
+      required: true,
+      selector: { select: { mode: "dropdown", options: states } },
     },
-  };
+  });
+}
+
+/** Conditions a device has to match to be listed. */
+export function filterSelector(
+  hass: HomeAssistant | undefined,
+  options: FieldOption[],
+): FormSchemaItem {
+  return rulesSelector("filter", conditionFields(hass, options));
 }
 
 function toFormEntry(item: FieldConfig): Record<string, unknown> {
@@ -420,7 +434,7 @@ export abstract class HocBaseEditor<C extends BaseConfig> extends LitElement {
   /** Field lists whose entries also edit a format and tap and hold actions (flat keys in the form). */
   protected columnListNames: string[] = [];
 
-  /** Names of options that hold status rules; entries without a `field` are dropped. */
+  /** Names of options that hold rules; entries without a `field` are dropped. */
   protected ruleListNames: string[] = [];
 
   /** Names of link options shown as a dropdown; `none` is stored as no value. */
@@ -447,6 +461,11 @@ export abstract class HocBaseEditor<C extends BaseConfig> extends LitElement {
   /** Lets an editor adjust the config before it is sent, for example to drop options that no longer apply. */
   protected finalizeConfig(config: Record<string, unknown>): void {
     void config;
+  }
+
+  /** Lets an editor add form values that the config does not hold. */
+  protected finalizeFormData(data: Record<string, unknown>): void {
+    void data;
   }
 
   protected abstract schema(): FormSchemaItem[];
@@ -482,6 +501,7 @@ export abstract class HocBaseEditor<C extends BaseConfig> extends LitElement {
     for (const name of this.noneNames) data[name] ??= "none";
     for (const [name, value] of Object.entries(this.defaultChoices)) data[name] ??= value;
     for (const name of this.onByDefaultNames) data[name] ??= true;
+    this.finalizeFormData(data);
     return data;
   }
 
