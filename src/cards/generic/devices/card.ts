@@ -36,9 +36,22 @@ import {
 import type { HomeAssistant } from "../../../core/types";
 import type { CardDefinition } from "../../../registry";
 import { DevicesEditor } from "./editor";
+import { nextLayout, TABLE_STATE, type LayoutState } from "./layout";
+import { renderStacked, stackedStyles, type ColumnTitles, type StackedColumn } from "./stacked";
 
 export const DEVICES_CARD_TAG = "hoc-devices-card";
 const GENERIC_COLUMN_COUNT = 4;
+/**
+ * Icons the stacked layout uses instead of the sensor's own, as the icon is all that names a column
+ * there. The CI icon follows the state and would read like a second status next to the dot; GitHub
+ * Pulse gives the days since the last commit the same icon as the commits.
+ */
+const STACKED_ICONS: Record<string, string> = {
+  ci_state: "mdi:check-network-outline",
+  days_since_last_commit: "mdi:calendar-clock",
+};
+
+export type DevicesLayout = "auto" | "table" | "stacked";
 
 export interface DevicesConfig extends BaseConfig {
   /** The devices to list. Without any, every device of `platform` is listed. */
@@ -61,7 +74,12 @@ export interface DevicesConfig extends BaseConfig {
   /** Show the part after the last `/` of a name, such as `repo` instead of `owner/repo`. */
   shorten_names?: boolean;
   /** What the column titles show. Defaults to `text`. */
-  column_titles?: "text" | "icon" | "icon_text";
+  column_titles?: ColumnTitles;
+  /**
+   * `stacked` shows a block per device instead of the table; `auto`, the default, does so while
+   * the table is wider than the card.
+   */
+  layout?: DevicesLayout;
   /** A status dot before each name. Off by default. */
   show_status?: boolean;
   /** Rules for the dot; the first match wins. Replaces the integration's default. */
@@ -149,6 +167,7 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
   static override styles = [
     ...HocBaseCard.styles,
     headerStyles,
+    stackedStyles,
     css`
       ha-card {
         overflow: hidden;
@@ -245,6 +264,15 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
     `,
   ];
 
+  static override properties = {
+    ...HocBaseCard.properties,
+    layoutState: { state: true },
+  };
+
+  private layoutState: LayoutState = TABLE_STATE;
+  private resizeObserver: ResizeObserver | undefined;
+  private observed: Element | undefined;
+
   static getConfigElement(): HTMLElement {
     return document.createElement(`${DEVICES_CARD_TAG}-editor`);
   }
@@ -266,6 +294,57 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
   private readonly cellTrackers = new Map<string, GestureTracker>();
   /** The latest spec of every cell, read when its gesture fires. */
   private readonly cellSpecs = new Map<string, FieldSpec>();
+
+  override setConfig(config: DevicesConfig): void {
+    super.setConfig(config);
+    // Other columns need another width, so the table has to be measured again.
+    this.layoutState = TABLE_STATE;
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // A card that is attached again has to observe its content again.
+    this.requestUpdate();
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.resizeObserver?.disconnect();
+    this.observed = undefined;
+  }
+
+  /** Measures after every render too, because new values can widen the table. */
+  protected override updated(): void {
+    this.observeContent();
+    this.measure();
+  }
+
+  private get isAutoLayout(): boolean {
+    return (this.config?.layout ?? "auto") === "auto";
+  }
+
+  private get isStacked(): boolean {
+    return this.config?.layout === "stacked" || (this.isAutoLayout && this.layoutState.stacked);
+  }
+
+  private observeContent(): void {
+    if (typeof ResizeObserver === "undefined") return;
+    const element = this.renderRoot.querySelector(".scroll") ?? undefined;
+    if (element === this.observed) return;
+    this.resizeObserver?.disconnect();
+    this.observed = element;
+    if (!element) return;
+    // Switching inside the callback would raise "ResizeObserver loop" errors.
+    this.resizeObserver ??= new ResizeObserver(() => requestAnimationFrame(() => this.measure()));
+    this.resizeObserver.observe(element);
+  }
+
+  private measure(): void {
+    // Without a ResizeObserver a stacked card could never return to the table.
+    if (!this.isAutoLayout || typeof ResizeObserver === "undefined") return;
+    const element = this.renderRoot.querySelector<HTMLElement>(".scroll");
+    if (element) this.layoutState = nextLayout(this.layoutState, element);
+  }
 
   private run(deviceId: string, action: CardAction | undefined): void {
     const target = this.targets.get(deviceId);
@@ -433,18 +512,10 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
       .map((key) => ({ key }));
   }
 
-  private renderCell(
-    deviceId: string,
-    view: FieldView | undefined,
-    spec: FieldSpec,
-    align: Alignment,
-  ): TemplateResult {
-    const style = `text-align: ${align}`;
-    if (!view) return html`<td style=${style}>—</td>`;
+  private cellContent(deviceId: string, view: FieldView | undefined, spec: FieldSpec): unknown {
+    if (!view) return "—";
     if (spec.key === "ci_state" && !spec.attribute) {
-      return html`<td style=${style}>
-        ${this.wrapCell(deviceId, spec, statusDot(view.stateObj.state))}
-      </td>`;
+      return this.wrapCell(deviceId, spec, statusDot(view.stateObj.state));
     }
     const content = html`<span
       class="cell ${view.tone || spec.color ? "cell--tone" : ""}"
@@ -453,7 +524,95 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
         view.trend ? trendArrow(view.trend) : nothing
       }</span
     >`;
-    return html`<td style=${style}>${this.wrapCell(deviceId, spec, content)}</td>`;
+    return this.wrapCell(deviceId, spec, content);
+  }
+
+  /**
+   * The icon of one value in the stacked layout, taken from the device's own sensor. `nothing` for
+   * an attribute without an `icon`, because every attribute would get the same one.
+   */
+  private stackedIcon(spec: FieldSpec, view: FieldView): unknown {
+    const { hass } = this;
+    if (!hass || (view.attribute && !spec.icon)) return nothing;
+    const icon = spec.icon ?? (spec.attribute ? undefined : STACKED_ICONS[spec.key]);
+    return fieldIcon(hass, icon ? { ...view, icon } : view);
+  }
+
+  private renderStackedList(
+    rows: Row[],
+    specs: FieldSpec[],
+    headers: StackedColumn[],
+  ): TemplateResult {
+    return renderStacked(
+      rows.map((row) => ({
+        name: this.nameContent(row),
+        values: specs.map((spec) => {
+          const view = row.views.get(fieldId(spec));
+          if (!view) return undefined;
+          return {
+            content: this.cellContent(row.id, view, spec),
+            icon: this.stackedIcon(spec, view),
+          };
+        }),
+      })),
+      headers,
+    );
+  }
+
+  private nameContent(row: Row): TemplateResult {
+    return html`<span class="name__content"
+      >${this.config?.show_status ? colorDot(row.statusColor) : nothing}<span class="name__text"
+        >${this.renderName(row)}</span
+      ></span
+    >`;
+  }
+
+  private renderTable(
+    rows: Row[],
+    specs: FieldSpec[],
+    headers: StackedColumn[],
+    titles: ColumnTitles,
+  ): TemplateResult {
+    const { hass, config } = this;
+    if (!hass || !config) return html``;
+    const aligns = specs.map((spec) => columnAlignment(spec, rows));
+    return html`<table>
+      <thead>
+        <tr>
+          <th>${config.device_title?.trim() || t(hass, "device")}</th>
+          ${headers.map(
+            (header, index) =>
+              html`<th
+                title=${header.title}
+                style=${[
+                  `text-align: ${aligns[index] ?? "left"}`,
+                  header.color ? `color: ${header.color}` : "",
+                ]
+                  .filter(Boolean)
+                  .join("; ")}
+              >
+                ${titles === "text" ? nothing : header.icon}${
+                  titles === "icon" ? nothing : header.title
+                }
+              </th>`,
+          )}
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(
+          (row) =>
+            html`<tr>
+              <td class="name">${this.nameContent(row)}</td>
+              ${specs.map(
+                (spec, index) =>
+                  html`<td style="text-align: ${aligns[index] ?? "left"}">
+                    ${this.cellContent(row.id, row.views.get(fieldId(spec)), spec)}
+                  </td>`,
+              )}
+            </tr>`,
+        )}
+      </tbody>
+    </table>`;
   }
 
   protected renderContent(): TemplateResult {
@@ -473,14 +632,13 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
     }
 
     const titles = config.column_titles ?? "text";
-    const aligns = specs.map((spec) => columnAlignment(spec, rows));
-    const headers = specs.map((spec) => {
+    const headers = specs.map((spec): StackedColumn => {
       const id = fieldId(spec);
       const view = rows
         .map((row) => row.views.get(id))
         .find((candidate) => candidate !== undefined);
       return {
-        text: spec.name ?? view?.entityLabel ?? humanize(spec.key),
+        title: spec.name ?? view?.entityLabel ?? humanize(spec.key),
         icon: view ? fieldIcon(hass, spec.icon ? { ...view, icon: spec.icon } : view) : nothing,
         color: spec.title_color ? colorValue(spec.title_color) : undefined,
       };
@@ -496,45 +654,11 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
           : nothing
       }
       <div class="scroll" style="max-height: ${config.max_height ?? 400}px">
-        <table>
-          <thead>
-            <tr>
-              <th>${config.device_title?.trim() || t(hass, "device")}</th>
-              ${headers.map(
-                (header, index) =>
-                  html`<th
-                    title=${header.text}
-                    style=${[
-                      `text-align: ${aligns[index] ?? "left"}`,
-                      header.color ? `color: ${header.color}` : "",
-                    ]
-                      .filter(Boolean)
-                      .join("; ")}
-                  >
-                    ${titles === "text" ? nothing : header.icon}${
-                      titles === "icon" ? nothing : header.text
-                    }
-                  </th>`,
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.map(
-              (row) =>
-                html`<tr>
-                  <td class="name">
-                    <span class="name__content"
-                      >${config.show_status ? colorDot(row.statusColor) : nothing}<span
-                        class="name__text"
-                        >${this.renderName(row)}</span
-                      ></span
-                    >
-                  </td>
-                  ${specs.map((spec, index) => this.renderCell(row.id, row.views.get(fieldId(spec)), spec, aligns[index] ?? "left"))}
-                </tr>`,
-            )}
-          </tbody>
-        </table>
+        ${
+          this.isStacked
+            ? this.renderStackedList(rows, specs, headers)
+            : this.renderTable(rows, specs, headers, titles)
+        }
       </div>
     </ha-card>`;
   }

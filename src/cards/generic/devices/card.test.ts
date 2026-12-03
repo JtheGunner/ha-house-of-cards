@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fixtureHass, type FixtureEntity } from "../../../../test/fixtures/hass";
 import { registerCards } from "../../../registry";
 import { DevicesCard, devicesCardDefinition } from "./card";
@@ -639,6 +639,19 @@ describe("hoc-devices-card with other integrations", () => {
   });
 });
 
+function collect(root: ShadowRoot, type: string): CustomEvent[] {
+  const received: CustomEvent[] = [];
+  root.host.addEventListener(type, (event) => received.push(event as CustomEvent));
+  return received;
+}
+
+function press(title: HTMLElement, ms: number): void {
+  title.dispatchEvent(new Event("pointerdown"));
+  vi.advanceTimersByTime(ms);
+  title.dispatchEvent(new Event("pointerup"));
+  title.click();
+}
+
 describe("hoc-devices-card actions", () => {
   const linked: Repo[] = REPOS.map((repo) => ({ ...repo, url: `https://example.com/${repo.id}` }));
 
@@ -648,19 +661,6 @@ describe("hoc-devices-card actions", () => {
       (candidate) => candidate.querySelector(".name")?.textContent?.trim() === name,
     );
     return row?.querySelector(".name .action") as HTMLElement;
-  }
-
-  function collect(root: ShadowRoot, type: string): CustomEvent[] {
-    const received: CustomEvent[] = [];
-    root.host.addEventListener(type, (event) => received.push(event as CustomEvent));
-    return received;
-  }
-
-  function press(title: HTMLElement, ms: number): void {
-    title.dispatchEvent(new Event("pointerdown"));
-    vi.advanceTimersByTime(ms);
-    title.dispatchEvent(new Event("pointerup"));
-    title.click();
   }
 
   it("opens more-info of the first column's entity on tap and drops the link", async () => {
@@ -958,5 +958,290 @@ describe("hoc-devices-card cell formats and actions", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("hoc-devices-card stacked layout", () => {
+  const stacked = (config: Record<string, unknown> = {}) =>
+    mount(REPOS, { layout: "stacked", ...config });
+
+  it("renders one block per device in sort order instead of the table", async () => {
+    const { root } = await stacked();
+    expect(root.querySelector("table")).toBeNull();
+    const names = [...root.querySelectorAll(".stack__name")].map((el) => el.textContent?.trim());
+    expect(names).toEqual(["alpha", "bravo", "charlie"]);
+    expect(root.querySelectorAll(".stack__row:first-child .stack__item")).toHaveLength(4);
+  });
+
+  const starred = [{ key: "stars", icon: "mdi:star", title_color: "pink" }];
+
+  it.each(["text", "icon", "icon_text"])("shows icon and value for %s titles", async (titles) => {
+    const { root } = await stacked({ column_titles: titles, columns: starred });
+    const item = root.querySelector(".stack__item");
+    expect(item?.getAttribute("title")).toBe("Stars");
+    expect(item?.querySelector(".stack__icon ha-icon")?.getAttribute("icon")).toBe("mdi:star");
+    expect(item?.querySelector(".visually-hidden")?.textContent).toBe("Stars");
+    expect(item?.querySelector(".stack__icon")?.getAttribute("style")).toContain(
+      "var(--pink-color)",
+    );
+    expect(item?.querySelector(".stack__value")?.textContent?.trim()).toBe("50");
+  });
+
+  it("shows no list of the columns above the devices", async () => {
+    const { root } = await stacked({ columns: starred });
+    expect(root.querySelector("ha-card > ul")).toBeNull();
+    // One per value: the third repository has none.
+    expect(root.querySelectorAll("ha-icon")).toHaveLength(2);
+  });
+
+  it("leaves out a value that does not exist, but keeps zero", async () => {
+    const repos: Repo[] = [
+      { id: "r1", name: "alpha", stars: "0" },
+      { id: "r2", name: "bravo", stars: "unavailable" },
+    ];
+    const { root } = await mount(repos, { layout: "stacked", columns: ["stars"] });
+    const rows = [...root.querySelectorAll(".stack__row")];
+    expect(rows.map((row) => row.querySelectorAll(".stack__item").length)).toEqual([1, 0]);
+    expect(rows[0]?.querySelector(".stack__value")?.textContent?.trim()).toBe("0");
+    expect(root.querySelector(".stack")?.textContent).not.toContain("—");
+  });
+
+  it("leaves a column without any value out of the lines", async () => {
+    const { root } = await stacked({ columns: ["nope"] });
+    expect(root.querySelector(".stack__item")).toBeNull();
+    expect(root.querySelectorAll(".stack__row")).toHaveLength(3);
+  });
+
+  it("gives each line the icon of its own device, never of another", async () => {
+    const { root } = await stacked({ columns: ["commits_this_month"] });
+    const states = [...root.querySelectorAll(".stack__item ha-state-icon")].map(
+      (icon) => (icon as HTMLElement & { stateObj: { state: string } }).stateObj.state,
+    );
+    expect(states).toEqual(["2", "10", "30"]);
+  });
+
+  const iconsIn = (root: ShadowRoot, selector: string) =>
+    [...root.querySelectorAll(`${selector} ha-icon`)].map((icon) => icon.getAttribute("icon"));
+
+  it("shows one fixed icon for the CI column, whatever the state", async () => {
+    const { root } = await stacked({ columns: ["ci_state"] });
+    const fixed = "mdi:check-network-outline";
+    expect(iconsIn(root, ".stack__item")).toEqual([fixed, fixed, fixed]);
+  });
+
+  it("tells the days since the last commit from the commits by their icon", async () => {
+    const hass = fixtureHass({
+      devices: [{ id: "r1", name: "alpha" }],
+      entities: ["days_since_last_commit", "commits_this_month"].map((translationKey) => ({
+        platform: P,
+        deviceId: "r1",
+        translationKey,
+        state: "3",
+      })),
+    });
+    const card = document.createElement("hoc-devices-card") as DevicesCard;
+    card.setConfig({
+      type: "custom:hoc-devices-card",
+      platform: P,
+      layout: "stacked",
+      columns: ["days_since_last_commit", "commits_this_month"],
+    } as never);
+    card.hass = hass;
+    document.body.append(card);
+    await card.updateComplete;
+    const items = [...(card.shadowRoot as ShadowRoot).querySelectorAll(".stack__item")];
+    expect(items[0]?.querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:calendar-clock");
+    // The other column keeps the sensor's own icon.
+    expect(items[1]?.querySelector("ha-state-icon")).not.toBeNull();
+  });
+
+  it("prefers a column's own icon for the CI column", async () => {
+    const { root } = await stacked({ columns: [{ key: "ci_state", icon: "mdi:robot" }] });
+    expect(iconsIn(root, ".stack__item")).toEqual(["mdi:robot", "mdi:robot", "mdi:robot"]);
+  });
+
+  it("shows the title instead of an icon for an attribute column without one", async () => {
+    const hass = fixtureHass({
+      devices: [{ id: "r1", name: "alpha" }],
+      entities: [
+        {
+          platform: P,
+          deviceId: "r1",
+          translationKey: "latest_release",
+          state: "v1",
+          attributes: { tag: "v1.2.3" },
+        },
+      ],
+    });
+    const card = document.createElement("hoc-devices-card") as DevicesCard;
+    card.setConfig({
+      type: "custom:hoc-devices-card",
+      platform: P,
+      layout: "stacked",
+      columns: [{ key: "latest_release:tag", name: "Tag" }],
+    } as never);
+    card.hass = hass;
+    document.body.append(card);
+    await card.updateComplete;
+    const root = card.shadowRoot as ShadowRoot;
+    const item = root.querySelector(".stack__item");
+    expect(item?.querySelector(".stack__label")?.textContent?.trim()).toBe("Tag");
+    expect(item?.querySelector("ha-icon, ha-state-icon, .visually-hidden")).toBeNull();
+    expect(item?.querySelector(".stack__value")?.textContent?.trim()).toBe("v1.2.3");
+  });
+
+  it("keeps status dot, link and cell actions", async () => {
+    const linked = REPOS.map((repo) => ({ ...repo, url: `https://example.com/${repo.id}` }));
+    const { root } = await mount(linked, { layout: "stacked", show_status: true, link: "device" });
+    expect(root.querySelector(".stack__name .dot")).not.toBeNull();
+    expect(root.querySelector(".stack__name a")?.getAttribute("href")).toMatch(
+      /^https:\/\/example\.com\//,
+    );
+    const received = collect(root, "hass-more-info");
+    (root.querySelector(".stack__value .cell-action") as HTMLElement).click();
+    expect(received).toHaveLength(1);
+  });
+
+  it("runs the name's tap action", async () => {
+    const { root } = await stacked({ tap_action: { action: "more-info" } });
+    const received = collect(root, "hass-more-info");
+    (root.querySelector(".stack__name .action") as HTMLElement).click();
+    expect(received).toHaveLength(1);
+  });
+
+  it("runs the hold actions of a name and a cell without tapping", async () => {
+    vi.useFakeTimers();
+    const hold = { action: "fire-dom-event" };
+    const { root } = await stacked({
+      tap_action: { action: "more-info" },
+      hold_action: hold,
+      columns: [{ key: "stars", hold_action: hold }],
+    });
+    const held = collect(root, "ll-custom");
+    const tapped = collect(root, "hass-more-info");
+    press(root.querySelector(".stack__name .action") as HTMLElement, 600);
+    press(root.querySelector(".stack__value .cell-action") as HTMLElement, 600);
+    expect(held).toHaveLength(2);
+    expect(tapped).toHaveLength(0);
+    vi.useRealTimers();
+  });
+
+  it("keeps the table for layout table", async () => {
+    const { root } = await mount(REPOS, { layout: "table" });
+    expect(root.querySelector("table")).not.toBeNull();
+    expect(root.querySelector(".stack")).toBeNull();
+  });
+});
+
+describe("hoc-devices-card automatic layout", () => {
+  const size = { offsetWidth: 0, scrollWidth: 0 };
+  let resize: () => void = () => undefined;
+  const disconnect = vi.fn();
+
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(
+      () => size.offsetWidth,
+    );
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(
+      () => size.offsetWidth,
+    );
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(
+      () => size.scrollWidth,
+    );
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe(): void {}
+        disconnect = disconnect;
+      },
+    );
+    vi.stubGlobal("requestAnimationFrame", (callback: () => void) => callback());
+    disconnect.mockClear();
+  });
+
+  afterEach(() => {
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const resizeTo = (offsetWidth: number, scrollWidth: number) =>
+    Object.assign(size, { offsetWidth, scrollWidth });
+
+  async function settle(root: ShadowRoot): Promise<void> {
+    const card = root.host as DevicesCard;
+    await card.updateComplete;
+    await card.updateComplete;
+  }
+
+  const shown = (root: ShadowRoot) => (root.querySelector(".stack") ? "stacked" : "table");
+
+  it("stacks a table wider than the card and goes back when there is room", async () => {
+    resizeTo(360, 520);
+    const { root } = await mount(REPOS);
+    await settle(root);
+    expect(shown(root)).toBe("stacked");
+    expect(root.querySelector("table")).toBeNull();
+
+    resizeTo(600, 600);
+    resize();
+    await settle(root);
+    expect(shown(root)).toBe("table");
+  });
+
+  it("measures again after a config change", async () => {
+    resizeTo(360, 520);
+    const { root } = await mount(REPOS);
+    await settle(root);
+
+    resizeTo(360, 360);
+    (root.host as DevicesCard).setConfig({
+      type: "custom:hoc-devices-card",
+      platform: P,
+      columns: ["stars"],
+    } as never);
+    await settle(root);
+    expect(shown(root)).toBe("table");
+  });
+
+  it("never switches with layout table", async () => {
+    resizeTo(360, 520);
+    const { root } = await mount(REPOS, { layout: "table" });
+    await settle(root);
+    expect(shown(root)).toBe("table");
+  });
+
+  it("measures rows that appear after the first render", async () => {
+    resizeTo(360, 520);
+    const { root } = await mount([]);
+    const card = root.host as DevicesCard;
+    expect(root.querySelector(".message")).not.toBeNull();
+
+    card.hass = fixtureHass({
+      devices: REPOS.map((repo) => ({ id: repo.id, name: repo.name })),
+      entities: REPOS.flatMap(repoEntities),
+    });
+    await settle(root);
+    expect(shown(root)).toBe("stacked");
+  });
+
+  it("shows the table without ResizeObserver", async () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    resizeTo(360, 520);
+    const { root } = await mount(REPOS);
+    await settle(root);
+    expect(shown(root)).toBe("table");
+  });
+
+  it("disconnects the observer when removed", async () => {
+    resizeTo(600, 600);
+    const { root } = await mount(REPOS);
+    await settle(root);
+    disconnect.mockClear();
+    root.host.remove();
+    expect(disconnect).toHaveBeenCalled();
   });
 });

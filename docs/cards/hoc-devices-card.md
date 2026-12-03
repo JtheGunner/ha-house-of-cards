@@ -1,6 +1,6 @@
 # Devices card
 
-<!-- drift: src/cards/generic/devices/card.ts, src/core/format.ts, src/core/presets.ts, src/core/status.ts, src/core/link.ts, src/core/fields.ts, src/core/actions.ts -->
+<!-- drift: src/cards/generic/devices/card.ts, src/core/format.ts, src/core/presets.ts, src/core/status.ts, src/core/link.ts, src/core/fields.ts, src/core/actions.ts, src/cards/generic/devices/layout.ts, src/cards/generic/devices/stacked.ts -->
 
 Several devices as a sortable table. List the devices of one integration, or pick any devices. GitHub Pulse (repositories) and YouTrack (projects) come with ready-made columns and status.
 
@@ -37,8 +37,29 @@ sort_order: desc
 | `show_status`   | `false`                                               | A status dot before each name, see [Status](#status)                                                                                                          |
 | `status`        | the preset's status                                   | Rules for the dot                                                                                                                                             |
 | `max_height`    | `400`                                                 | Height in pixels before the table scrolls                                                                                                                     |
+| `layout`        | `auto`                                                | `auto`, `table` or `stacked`, see [Narrow screens](#narrow-screens)                                                                                           |
 
 Without `devices` and `platform` the card asks you to choose one of them. With `platform` alone, devices that are an account rather than an item (the GitHub profile) are left out.
+
+## Narrow screens
+
+A table with several columns does not fit on a phone. The stacked layout shows one block per device instead: the status dot and name first, then a line of icons and values that wraps. Nothing scrolls sideways.
+
+With `layout: auto` the card stacks while the table is wider than the card, and returns to the table once there is room again. It follows the width of the card, not the type of device, so a narrow dashboard column on a desktop stacks too. `table` and `stacked` force one layout.
+
+In the stacked layout:
+
+- Values are labelled by their sensor's icon; `column_titles` applies to the table only. Each line shows the device's own icon. `ci_state` keeps one icon, as its dot shows the state, and `days_since_last_commit` gets a calendar icon, so that it differs from the commits.
+- Where two columns still share an icon, set `icon` on one of them to tell them apart.
+- An attribute column without `icon` shows its title in front of the value instead.
+- A value that does not exist is left out. A column no device has a value for does not appear at all.
+- Long values take a line of their own; `format` shortens a date, for example.
+- `title_color` colours the column's icon.
+- Sorting, status, link, colours, formats, trend arrows and tap and hold actions work as in the table.
+- `align` and `device_title` have no effect.
+- `max_height` still applies; as blocks are taller than table rows, fewer devices are visible at once.
+
+If only the values get shorter while the card is stacked, it stays stacked until the card is as wide as the table last needed, or until the configuration changes.
 
 ## Columns
 

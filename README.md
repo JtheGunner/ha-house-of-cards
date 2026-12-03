@@ -87,7 +87,7 @@ layout: standard
 
 ### 📋 Devices card
 
-Several devices as a sortable table. List every device of an integration, only those whose values match a filter, or pick the devices yourself. Columns take the same sensors and attributes as the device card, with colours, trend arrows and a status dot.
+Several devices as a sortable table. List every device of an integration, only those whose values match a filter, or pick the devices yourself. Columns take the same sensors and attributes as the device card, with colours, trend arrows and a status dot. Where the table does not fit, such as on a phone, each device becomes its own block, so nothing scrolls sideways.
 
 <p align="center">
   <img src="docs/images/devices-card.png" alt="Devices card" width="60%">

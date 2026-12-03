@@ -57,6 +57,25 @@ describe("hoc-devices-card-editor", () => {
     return { form, received };
   }
 
+  it("offers the three layouts and shows auto while unset", async () => {
+    const { form } = await mountPlain({ platform: "github_pulse" });
+    const select = flat(form).find((item) => item.name === "layout")?.selector as {
+      select: { options: { value: string }[] };
+    };
+    expect(select.select.options.map((o) => o.value)).toEqual(["auto", "table", "stacked"]);
+    expect((form as unknown as { data: Record<string, unknown> }).data["layout"]).toBe("auto");
+  });
+
+  it("stores a chosen layout and drops auto", async () => {
+    const { form, received } = await mountPlain({ platform: "github_pulse" });
+    const choose = (layout: string) =>
+      form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { layout } } }));
+    choose("stacked");
+    choose("auto");
+    expect(received[0]?.["layout"]).toBe("stacked");
+    expect(received[1]).not.toHaveProperty("layout");
+  });
+
   it("offers the integrations that own devices, plus a choice for none", async () => {
     const { form } = await mountPlain({});
     const select = flat(form).find((item) => item.name === "platform")?.selector as {
