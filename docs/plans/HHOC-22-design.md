@@ -31,7 +31,7 @@ One block per device, separated by the existing divider:
 - First line: status dot and name, with the same link, tap and hold behaviour as in the table.
 - Below: one wrapping line of items, each an icon followed by its value, in column order.
 - A legend once above the list names every icon (icon and column title), because a tooltip is not reachable on a touchscreen.
-- Items always show the icon, whatever `column_titles` says; that option applies to the table only. A column without an icon shows its title before the value, in the item and in the legend.
+- Items always show the icon, whatever `column_titles` says; that option applies to the table only. A column no device has a value for appears in neither the legend nor the lines.
 - A value that does not exist is left out of the line.
 - Each item carries the column title as tooltip and accessible name.
 - `title_color`, `color`, formats, trend arrows, units and cell actions apply as in the table. `align` has no effect.
