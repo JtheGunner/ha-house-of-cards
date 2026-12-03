@@ -3,6 +3,7 @@ import type { LocaleKey } from "./en";
 export const de: Record<LocaleKey, string> = {
   device_not_found: "Gerät nicht gefunden",
   no_devices: "Keine Geräte",
+  no_matching_devices: "Kein Gerät passt zum Filter",
   choose_devices: "Wähle Geräte oder eine Integration",
   unavailable: "Nicht verfügbar",
   stars: "Sterne",

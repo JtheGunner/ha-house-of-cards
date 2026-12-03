@@ -1,6 +1,7 @@
 export const en = {
   device_not_found: "Device not found",
   no_devices: "No devices",
+  no_matching_devices: "No device matches the filter",
   choose_devices: "Choose devices or an integration",
   unavailable: "Unavailable",
   stars: "Stars",
