@@ -52,7 +52,7 @@ In the stacked layout:
 - `align` and `device_title` have no effect.
 - `max_height` still applies; as blocks are taller than table rows, fewer devices are visible at once.
 
-If only the values get shorter while the card is stacked, it stays stacked until its width or configuration changes.
+If only the values get shorter while the card is stacked, it stays stacked until the card is as wide as the table last needed, or until the configuration changes.
 
 ## Columns
 

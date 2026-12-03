@@ -925,6 +925,35 @@ describe("hoc-devices-card stacked layout", () => {
     expect(received).toHaveLength(1);
   });
 
+  it("puts the icon beside the value only where the label is an icon alone", async () => {
+    const { root } = await stacked({
+      column_titles: "icon",
+      columns: [{ key: "stars", icon: "mdi:star" }, "nope"],
+    });
+    const items = [...root.querySelectorAll(".stack__row:first-child .stack__item")];
+    expect(items.map((item) => item.classList.contains("stack__item--beside"))).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it("runs the hold actions of a name and a cell without tapping", async () => {
+    vi.useFakeTimers();
+    const hold = { action: "fire-dom-event" };
+    const { root } = await stacked({
+      tap_action: { action: "more-info" },
+      hold_action: hold,
+      columns: [{ key: "stars", hold_action: hold }],
+    });
+    const held = collect(root, "ll-custom");
+    const tapped = collect(root, "hass-more-info");
+    press(root.querySelector(".stack__name .action") as HTMLElement, 600);
+    press(root.querySelector(".stack__value .cell-action") as HTMLElement, 600);
+    expect(held).toHaveLength(2);
+    expect(tapped).toHaveLength(0);
+    vi.useRealTimers();
+  });
+
   it("keeps the table for layout table", async () => {
     const { root } = await mount(REPOS, { layout: "table" });
     expect(root.querySelector("table")).not.toBeNull();

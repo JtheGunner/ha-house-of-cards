@@ -2619,25 +2619,31 @@ function Nn(e, t) {
 }
 // src/cards/generic/devices/stacked.ts
 function Pn(e, t) {
-	let n = e.color ? `color: ${e.color}` : D, r = t === "icon" && e.icon !== D;
+	return t === "icon" && e.icon !== D;
+}
+function Fn(e, t) {
+	let n = e.color ? `color: ${e.color}` : D, r = Pn(e, t);
 	return T`<dt class="stack__label" style=${n}>
     ${t === "text" ? D : e.icon}${r ? T`<span class="visually-hidden">${e.title}</span>` : e.title}
   </dt>`;
 }
-function Fn(e, t, n) {
+function In(e, t, n) {
 	return T`<ul class="stack">
     ${e.map((e) => T`<li class="stack__row">
           <div class="stack__name">${e.name}</div>
           <dl class="stack__values stack__values--${n}">
-            ${t.map((t, r) => T`<div class="stack__item" title=${t.title}>
-                  ${Pn(t, n)}
+            ${t.map((t, r) => T`<div
+                  class="stack__item ${Pn(t, n) ? "stack__item--beside" : ""}"
+                  title=${t.title}
+                >
+                  ${Fn(t, n)}
                   <dd class="stack__value">${e.values[r]}</dd>
                 </div>`)}
           </dl>
         </li>`)}
   </ul>`;
 }
-var In = o`
+var Ln = o`
   .stack {
     list-style: none;
     margin: 0;
@@ -2667,7 +2673,7 @@ var In = o`
   .stack__item {
     min-width: 0;
   }
-  .stack__values--icon .stack__item {
+  .stack__item--beside {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -2680,7 +2686,7 @@ var In = o`
     --mdc-icon-size: 18px;
   }
   /* A long value must wrap beside the icon, not squeeze it until the two overlap. */
-  .stack__values--icon .stack__label {
+  .stack__item--beside .stack__label {
     flex: none;
     max-width: 100%;
   }
@@ -2697,31 +2703,31 @@ var In = o`
     clip-path: inset(50%);
     white-space: nowrap;
   }
-`, Ln = "hoc-devices-card", Rn = 4, zn = {
+`, Rn = "hoc-devices-card", zn = 4, Bn = {
 	deviceId: "",
 	deviceName: ""
 };
-function Bn(e) {
+function Vn(e) {
 	return e.tap_action ?? { action: "more-info" };
 }
-function Vn(e, t) {
+function Hn(e, t) {
 	return {
 		entityId: Dn(e, t.entities, t.defaultKey),
 		deviceId: t.deviceId,
 		deviceName: t.deviceName
 	};
 }
-function Hn(e, t) {
+function Un(e, t) {
 	if (e.align) return e.align;
 	if (e.format?.type === "text" || e.key === "ci_state" && !e.attribute) return "left";
 	let n = t.flatMap((t) => t.views.get(V(e)) ?? []);
 	return n.length > 0 && n.every((e) => typeof e.raw == "number") ? "right" : "left";
 }
-function Un(e, t) {
+function Wn(e, t) {
 	return t === "name" ? e.name : e.views.get(t)?.raw ?? null;
 }
-function Wn(e, t, n, r) {
-	let i = Un(e, n), a = Un(t, n);
+function Gn(e, t, n, r) {
+	let i = Wn(e, n), a = Wn(t, n);
 	if (i === null && a === null) return e.name.localeCompare(t.name);
 	if (i === null) return 1;
 	if (a === null) return -1;
@@ -2729,9 +2735,9 @@ function Wn(e, t, n, r) {
 	return o = typeof i == "number" && typeof a == "number" ? i - a : typeof i == "number" ? -1 : typeof a == "number" ? 1 : i.localeCompare(a), o === 0 ? e.name.localeCompare(t.name) : o * r;
 }
 // src/registry.ts
-var Gn = [
+var Kn = [
 	{
-		tag: Ln,
+		tag: Rn,
 		ctor: class extends I {
 			constructor(...e) {
 				super(...e), this.layoutState = Mn, this.targets = /* @__PURE__ */ new Map(), this.trackers = /* @__PURE__ */ new Map(), this.cellTrackers = /* @__PURE__ */ new Map(), this.cellSpecs = /* @__PURE__ */ new Map();
@@ -2740,7 +2746,7 @@ var Gn = [
 				this.styles = [
 					...I.styles,
 					dt,
-					In,
+					Ln,
 					o`
       ha-card {
         overflow: hidden;
@@ -2844,7 +2850,7 @@ var Gn = [
 				};
 			}
 			static getConfigElement() {
-				return document.createElement(`${Ln}-editor`);
+				return document.createElement(`${Rn}-editor`);
 			}
 			static getStubConfig(e) {
 				let t = Object.keys(Z).find((t) => Object.values(e.entities).some((e) => e.platform === t && e.device_id)) ?? Sn(e)[0]?.value;
@@ -2880,7 +2886,7 @@ var Gn = [
 			}
 			run(e, t) {
 				let n = this.targets.get(e);
-				n && kn(this, t, Vn(t, n));
+				n && kn(this, t, Hn(t, n));
 			}
 			tracker(e) {
 				let t = this.trackers.get(e);
@@ -2888,7 +2894,7 @@ var Gn = [
 			}
 			cellContext(e, t, n) {
 				let r = this.targets.get(e);
-				return r ? Vn(n, {
+				return r ? Hn(n, {
 					...r,
 					defaultKey: t.key
 				}) : void 0;
@@ -2904,7 +2910,7 @@ var Gn = [
 						let i = t(r), a = this.cellContext(e, r, i);
 						a && kn(this, i, a);
 					};
-					r = new An(() => t(Bn), () => t((e) => e.hold_action)), this.cellTrackers.set(n, r);
+					r = new An(() => t(Vn), () => t((e) => e.hold_action)), this.cellTrackers.set(n, r);
 				}
 				return r;
 			}
@@ -2933,7 +2939,7 @@ var Gn = [
 				}, e.tapActive, t);
 			}
 			wrapCell(e, t, n) {
-				let r = Bn(t), i = $(r, this.cellContext(e, t, r) ?? zn), a = $(t.hold_action, this.cellContext(e, t, t.hold_action) ?? zn);
+				let r = Vn(t), i = $(r, this.cellContext(e, t, r) ?? Bn), a = $(t.hold_action, this.cellContext(e, t, t.hold_action) ?? Bn);
 				return !i && !a ? n : this.gesture(this.cellTracker(e, t), {
 					tap: a ? "cell-action cell-action--holdable" : "cell-action",
 					hold: "cell-action cell-action--holdable cell-action--hold"
@@ -2947,7 +2953,7 @@ var Gn = [
 						defaultKey: e[0]?.key,
 						deviceId: r.id,
 						deviceName: r.name
-					}, l = $(n.tap_action, Vn(n.tap_action, c)), u = $(n.hold_action, Vn(n.hold_action, c));
+					}, l = $(n.tap_action, Hn(n.tap_action, c)), u = $(n.hold_action, Hn(n.hold_action, c));
 					return this.targets.set(r.id, c), {
 						id: r.id,
 						url: l ? void 0 : sn(n.link, void 0, t.devices[r.id], a),
@@ -2964,7 +2970,7 @@ var Gn = [
 				if (!e || !t) return [];
 				if (t.columns?.length) return t.columns.map(B);
 				let n = xn(e, t.devices, t.platform)[0], r = (t.platform ? Z[t.platform] : void 0) ?? (n ? Q(e, n.id) : void 0);
-				return r ? r.columns.map(B) : n ? Object.keys(X(e, n.id)).slice(0, Rn).map((e) => ({ key: e })) : [];
+				return r ? r.columns.map(B) : n ? Object.keys(X(e, n.id)).slice(0, zn).map((e) => ({ key: e })) : [];
 			}
 			cellContent(e, t, n) {
 				if (!t) return "—";
@@ -2986,7 +2992,7 @@ var Gn = [
 			renderTable(e, t, n, r) {
 				let { hass: i, config: a } = this;
 				if (!i || !a) return T``;
-				let o = t.map((t) => Hn(t, e));
+				let o = t.map((t) => Un(t, e));
 				return T`<table>
       <thead>
         <tr>
@@ -3012,7 +3018,7 @@ var Gn = [
 			renderContent() {
 				let { hass: e, config: t } = this;
 				if (!e || !t) return T``;
-				let n = this.columnSpecs(), r = t.sort_by ?? "name", i = t.sort_order === "desc" ? -1 : 1, a = this.rows(n).sort((e, t) => Wn(e, t, r, i));
+				let n = this.columnSpecs(), r = t.sort_by ?? "name", i = t.sort_order === "desc" ? -1 : 1, a = this.rows(n).sort((e, t) => Gn(e, t, r, i));
 				if (a.length === 0) return this.renderMessage(t.devices?.length || t.platform ? "no_devices" : "choose_devices");
 				let o = t.column_titles ?? "text", s = n.map((t) => {
 					let n = V(t), r = a.map((e) => e.views.get(n)).find((e) => e !== void 0);
@@ -3030,7 +3036,7 @@ var Gn = [
               <div class="title"><span class="name">${c}</span></div>
             </div>` : D}
       <div class="scroll" style="max-height: ${t.max_height ?? 400}px">
-        ${this.isStacked ? Fn(a.map((e) => ({
+        ${this.isStacked ? In(a.map((e) => ({
 					name: this.nameContent(e),
 					values: n.map((t) => this.cellContent(e.id, e.views.get(V(t)), t))
 				})), s, o) : this.renderTable(a, n, s, o)}
@@ -3038,7 +3044,7 @@ var Gn = [
     </ha-card>`;
 			}
 		},
-		editorTag: `${Ln}-editor`,
+		editorTag: `${Rn}-editor`,
 		editorCtor: jn,
 		name: "Devices",
 		description: "Several devices as a sortable table with selectable columns. GitHub Pulse and YouTrack come with defaults."
@@ -3046,12 +3052,12 @@ var Gn = [
 	nn,
 	Tn
 ];
-function Kn(e, t) {
+function qn(e, t) {
 	customElements.get(e) || customElements.define(e, t);
 }
-function qn(e = Gn) {
+function Jn(e = Kn) {
 	window.customCards ??= [];
-	for (let t of e) Kn(t.tag, t.ctor), t.editorTag && t.editorCtor && Kn(t.editorTag, t.editorCtor), window.customCards.some((e) => e.type === t.tag) || window.customCards.push({
+	for (let t of e) qn(t.tag, t.ctor), t.editorTag && t.editorCtor && qn(t.editorTag, t.editorCtor), window.customCards.some((e) => e.type === t.tag) || window.customCards.push({
 		type: t.tag,
 		name: t.name,
 		description: t.description,
@@ -3059,5 +3065,5 @@ function qn(e = Gn) {
 	});
 }
 // src/index.ts
-qn();
-export { qn as registerCards };
+Jn();
+export { Jn as registerCards };

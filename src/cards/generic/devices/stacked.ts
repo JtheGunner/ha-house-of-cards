@@ -16,10 +16,14 @@ export interface StackedRow {
   values: unknown[];
 }
 
+/** Without an icon the title is the only thing that says what the value is, so it stays visible. */
+function isIconOnly(column: StackedColumn, titles: ColumnTitles): boolean {
+  return titles === "icon" && column.icon !== nothing;
+}
+
 function renderLabel(column: StackedColumn, titles: ColumnTitles): TemplateResult {
   const style = column.color ? `color: ${column.color}` : nothing;
-  // Without an icon the title is the only thing that says what the value is.
-  const iconOnly = titles === "icon" && column.icon !== nothing;
+  const iconOnly = isIconOnly(column, titles);
   return html`<dt class="stack__label" style=${style}>
     ${titles === "text" ? nothing : column.icon}${
       iconOnly ? html`<span class="visually-hidden">${column.title}</span>` : column.title
@@ -41,7 +45,10 @@ export function renderStacked(
           <dl class="stack__values stack__values--${titles}">
             ${columns.map(
               (column, index) =>
-                html`<div class="stack__item" title=${column.title}>
+                html`<div
+                  class="stack__item ${isIconOnly(column, titles) ? "stack__item--beside" : ""}"
+                  title=${column.title}
+                >
                   ${renderLabel(column, titles)}
                   <dd class="stack__value">${row.values[index]}</dd>
                 </div>`,
@@ -82,7 +89,7 @@ export const stackedStyles = css`
   .stack__item {
     min-width: 0;
   }
-  .stack__values--icon .stack__item {
+  .stack__item--beside {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -95,7 +102,7 @@ export const stackedStyles = css`
     --mdc-icon-size: 18px;
   }
   /* A long value must wrap beside the icon, not squeeze it until the two overlap. */
-  .stack__values--icon .stack__label {
+  .stack__item--beside .stack__label {
     flex: none;
     max-width: 100%;
   }
