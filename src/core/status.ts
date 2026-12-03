@@ -4,12 +4,19 @@ import type { ResolvedEntities } from "./resolver";
 
 export type StatusOperator = "=" | "!=" | ">" | ">=" | "<" | "<=" | "contains";
 
-/** One condition of a card's status; the first rule that matches decides. */
-export interface StatusRule {
+/** A comparison of one value of a device. */
+export interface Condition {
   /** A sensor key or `sensor:attribute`. */
   field: string;
   operator?: StatusOperator;
   value?: string | number | boolean;
+}
+
+/** Whether every condition of a filter has to match, or at least one. */
+export type FilterMatch = "all" | "any";
+
+/** One condition of a card's status; the first rule that matches decides. */
+export interface StatusRule extends Condition {
   /** `success`, `pending`, `failure`, `none`, a colour name or any CSS colour. */
   state: string;
 }
@@ -72,10 +79,23 @@ function matches(actual: unknown, operator: StatusOperator, expected: unknown): 
   return false;
 }
 
+function holds(condition: Condition, entities: ResolvedEntities): boolean {
+  const actual = fieldValue(entities, condition.field);
+  return matches(actual, condition.operator ?? "=", condition.value);
+}
+
 export function evaluateStatus(rules: StatusRule[], entities: ResolvedEntities): Status {
-  for (const rule of rules) {
-    const actual = fieldValue(entities, rule.field);
-    if (matches(actual, rule.operator ?? "=", rule.value)) return parseStatusState(rule.state);
-  }
-  return {};
+  const rule = rules.find((candidate) => holds(candidate, entities));
+  return rule ? parseStatusState(rule.state) : {};
+}
+
+/** Whether a device passes a filter. Without conditions every device passes. */
+export function matchesFilter(
+  conditions: Condition[],
+  match: FilterMatch | undefined,
+  entities: ResolvedEntities,
+): boolean {
+  if (conditions.length === 0) return true;
+  const test = (condition: Condition) => holds(condition, entities);
+  return match === "any" ? conditions.some(test) : conditions.every(test);
 }

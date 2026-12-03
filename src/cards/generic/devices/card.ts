@@ -26,7 +26,13 @@ import { headerStyles } from "../../../core/parts/header";
 import { fontSecondary } from "../../../core/parts/typography";
 import { listPlatforms, PRESETS, presetOfDevice, selectDevices } from "../../../core/presets";
 import { resolveDeviceEntities, type ResolvedEntities } from "../../../core/resolver";
-import { evaluateStatus, type StatusRule } from "../../../core/status";
+import {
+  evaluateStatus,
+  matchesFilter,
+  type Condition,
+  type FilterMatch,
+  type StatusRule,
+} from "../../../core/status";
 import type { HomeAssistant } from "../../../core/types";
 import type { CardDefinition } from "../../../registry";
 import { DevicesEditor } from "./editor";
@@ -39,6 +45,10 @@ export interface DevicesConfig extends BaseConfig {
   devices?: string[];
   /** An integration whose devices are all listed, and whose defaults the columns follow. */
   platform?: string;
+  /** Conditions a device of `platform` has to match to be listed. Ignored while `devices` is set. */
+  filter?: Condition[];
+  /** Whether `all` conditions of the filter have to match (default) or `any` one. */
+  filter_match?: FilterMatch;
   /** Sensors or `sensor:attribute` entries, like `fields` of the device card. */
   columns?: FieldConfig[];
   sort_by?: string;
@@ -97,6 +107,12 @@ function actionContext(action: CardAction | undefined, target: ActionTarget): Ac
     deviceId: target.deviceId,
     deviceName: target.deviceName,
   };
+}
+
+/** The usable conditions of the filter, which only applies to a whole integration. */
+function filterConditions(config: DevicesConfig): Condition[] {
+  if (config.devices?.length || !config.platform || !Array.isArray(config.filter)) return [];
+  return config.filter.filter((condition) => typeof condition?.field === "string");
 }
 
 /** An explicit `align` wins; a `text` format aligns left; otherwise only numbers align right. */
@@ -359,9 +375,16 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
   private rows(specs: FieldSpec[]): Row[] {
     const { hass, config } = this;
     if (!hass || !config) return [];
-    return selectDevices(hass, config.devices, config.platform).map((device) => {
+    const conditions = filterConditions(config);
+    const listed = selectDevices(hass, config.devices, config.platform).map((device) => {
       const preset = presetOfDevice(hass, device.id);
       const entities = resolveDeviceEntities(hass, device.id, preset?.platform);
+      return { device, preset, entities };
+    });
+    const shown = listed.filter(({ entities }) =>
+      matchesFilter(conditions, config.filter_match, entities),
+    );
+    return shown.map(({ device, preset, entities }) => {
       const views = buildFieldViews(hass, entities, specs, device.name);
       const rules = config.status?.length ? config.status : (preset?.rowStatus ?? []);
       const status = evaluateStatus(rules, entities);
@@ -441,6 +464,9 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
     const direction = config.sort_order === "desc" ? -1 : 1;
     const rows = this.rows(specs).sort((a, b) => compareRows(a, b, column, direction));
     if (rows.length === 0) {
+      if (selectDevices(hass, config.devices, config.platform).length > 0) {
+        return this.renderMessage("no_matching_devices");
+      }
       return this.renderMessage(
         config.devices?.length || config.platform ? "no_devices" : "choose_devices",
       );

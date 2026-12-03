@@ -212,6 +212,154 @@ describe("hoc-devices-card-editor", () => {
   });
 });
 
+describe("hoc-devices-card-editor filter", () => {
+  const rule = { field: "stars", operator: ">", value: "1" };
+
+  async function mountFilter(config: Record<string, unknown>) {
+    const editor = document.createElement("hoc-devices-card-editor") as DevicesEditor;
+    editor.hass = fixtureHass({
+      devices: [
+        { id: "a", name: "alpha" },
+        { id: "b", name: "bravo" },
+      ],
+      entities: [
+        { platform: "github_pulse", deviceId: "a", translationKey: "stars", state: "1" },
+        { platform: "github_pulse", deviceId: "b", translationKey: "forks", state: "2" },
+      ],
+    });
+    editor.setConfig({ type: "custom:hoc-devices-card", ...config } as never);
+    const received: Record<string, unknown>[] = [];
+    editor.addEventListener("config-changed", (e: Event) =>
+      received.push((e as CustomEvent).detail.config),
+    );
+    document.body.append(editor);
+    await editor.updateComplete;
+    const form = editor.shadowRoot?.querySelector("ha-form") as unknown as {
+      data: Record<string, unknown>;
+      schema: SchemaEntry[];
+      computeLabel: (item: { name: string; selector: Record<string, unknown> }) => string;
+    } & HTMLElement;
+    const names = () => flat(form).map((item) => item.name);
+    /** Submits the whole form data with changes, as ha-form does, and feeds the result back. */
+    const change = async (next: Record<string, unknown>) => {
+      form.dispatchEvent(
+        new CustomEvent("value-changed", { detail: { value: { ...form.data, ...next } } }),
+      );
+      editor.setConfig(received.at(-1) as never);
+      await editor.updateComplete;
+      return received.at(-1) as Record<string, unknown>;
+    };
+    return { form, names, change };
+  }
+
+  it("offers the switch only with an integration", async () => {
+    const without = await mountFilter({});
+    expect(without.names()).not.toContain("selection");
+    expect(without.names()).toContain("devices");
+    const withPlatform = await mountFilter({ platform: "github_pulse" });
+    expect(withPlatform.names()).toContain("selection");
+    expect(withPlatform.names()).toContain("devices");
+    expect(withPlatform.names()).not.toContain("filter");
+    expect(withPlatform.form.data["selection"]).toBe("devices");
+  });
+
+  it("shows the rules instead of the devices for a configured filter", async () => {
+    const { form, names } = await mountFilter({ platform: "github_pulse", filter: [rule] });
+    expect(form.data["selection"]).toBe("filter");
+    expect(form.data["filter_match"]).toBe("all");
+    expect(names()).toContain("filter");
+    expect(names()).toContain("filter_match");
+    expect(names()).not.toContain("devices");
+  });
+
+  it("shows the devices when YAML holds both", async () => {
+    const { form, names } = await mountFilter({
+      platform: "github_pulse",
+      devices: ["a"],
+      filter: [rule],
+    });
+    expect(form.data["selection"]).toBe("devices");
+    expect(names()).not.toContain("filter");
+  });
+
+  it("stays on filtering while no rule is entered and never stores the switch", async () => {
+    const { form, names, change } = await mountFilter({
+      platform: "github_pulse",
+      devices: ["a"],
+    });
+    const config = await change({ selection: "filter" });
+    expect(config).not.toHaveProperty("devices");
+    expect(config).not.toHaveProperty("selection");
+    expect(config).not.toHaveProperty("filter_match");
+    expect(form.data["selection"]).toBe("filter");
+    expect(names()).toContain("filter");
+    const after = await change({ filter: [{}] });
+    expect(after).not.toHaveProperty("filter");
+    expect(form.data["selection"]).toBe("filter");
+  });
+
+  it("stays on filtering when the last configured rule is removed", async () => {
+    const { form, change } = await mountFilter({ platform: "github_pulse", filter: [rule] });
+    const config = await change({ filter: [] });
+    expect(config).not.toHaveProperty("filter");
+    expect(form.data["selection"]).toBe("filter");
+  });
+
+  it("stores rules and any, and omits all", async () => {
+    const { change } = await mountFilter({ platform: "github_pulse", filter: [rule] });
+    const any = await change({ filter_match: "any" });
+    expect(any["filter"]).toEqual([rule]);
+    expect(any["filter_match"]).toBe("any");
+    const all = await change({ filter_match: "all" });
+    expect(all).not.toHaveProperty("filter_match");
+  });
+
+  it("removes the filter when switching to devices", async () => {
+    const { form, change } = await mountFilter({
+      platform: "github_pulse",
+      filter: [rule],
+      filter_match: "any",
+    });
+    const config = await change({ selection: "devices" });
+    expect(config).not.toHaveProperty("filter");
+    expect(config).not.toHaveProperty("filter_match");
+    expect(form.data["selection"]).toBe("devices");
+  });
+
+  it("removes the filter with the integration", async () => {
+    const { change } = await mountFilter({
+      platform: "github_pulse",
+      filter: [rule],
+      filter_match: "any",
+    });
+    const config = await change({ platform: "none" });
+    expect(config).not.toHaveProperty("filter");
+    expect(config).not.toHaveProperty("filter_match");
+  });
+
+  it("offers the sensors of every device and no status in a rule", async () => {
+    const { form } = await mountFilter({ platform: "github_pulse", filter: [rule] });
+    const fields = (
+      flat(form).find((item) => item.name === "filter")?.selector as {
+        object: { fields: Record<string, { selector: { select?: { options: unknown[] } } }> };
+      }
+    ).object.fields;
+    expect(Object.keys(fields)).toEqual(["field", "operator", "value"]);
+    expect(fields["field"]?.selector.select?.options).toMatchObject([
+      { value: "stars" },
+      { value: "forks" },
+    ]);
+  });
+
+  it("labels the filter options", async () => {
+    const { form } = await mountFilter({ platform: "github_pulse", filter: [rule] });
+    const labelOf = (name: string) => form.computeLabel({ name, selector: {} });
+    expect(labelOf("selection")).toBe("Listed devices");
+    expect(labelOf("filter")).toBe("Filter rules");
+    expect(labelOf("filter_match")).toBe("A device has to match");
+  });
+});
+
 describe("hoc-devices-card-editor column format and cell actions", () => {
   async function mountColumns(columns: unknown[]) {
     const editor = document.createElement("hoc-devices-card-editor") as DevicesEditor;

@@ -3,6 +3,7 @@ import {
   actionSelector,
   choiceSelector,
   fieldsSelectorFromOptions,
+  filterSelector,
   HocBaseEditor,
   linkSelector,
   linkSources,
@@ -13,10 +14,21 @@ import { editorLabel, t } from "../../../core/i18n";
 import { listPlatforms, selectDevices } from "../../../core/presets";
 import type { DevicesConfig } from "./card";
 
+/** How the devices of an integration are narrowed down; only the form holds it. */
+type Selection = "devices" | "filter";
+
 export class DevicesEditor extends HocBaseEditor<DevicesConfig> {
+  static override properties = {
+    ...HocBaseEditor.properties,
+    chosenSelection: { state: true },
+  };
+
+  /** The switch while the config holds neither devices nor a filter. */
+  declare chosenSelection: Selection | undefined;
+
   protected override fieldListNames = ["columns"];
   protected override columnListNames = ["columns"];
-  protected override ruleListNames = ["status"];
+  protected override ruleListNames = ["status", "filter"];
   protected override linkNames = ["link"];
   protected override actionNames = ["tap_action", "hold_action"];
   protected override pairs: [string, string][] = [
@@ -37,6 +49,31 @@ export class DevicesEditor extends HocBaseEditor<DevicesConfig> {
     super.valueChanged(event);
   }
 
+  /** What the config does; without devices and rules, what was chosen last. */
+  private selection(): Selection {
+    if (this.config?.devices?.length) return "devices";
+    if (this.config?.filter?.length) return "filter";
+    return this.chosenSelection ?? "devices";
+  }
+
+  protected override finalizeFormData(data: Record<string, unknown>): void {
+    data["selection"] = this.selection();
+    data["filter_match"] ??= "all";
+  }
+
+  /** Switching drops the other way of selecting, so a config never holds both. */
+  protected override finalizeConfig(config: Record<string, unknown>): void {
+    const submitted = config["selection"] as Selection | undefined;
+    delete config["selection"];
+    const switched = submitted !== undefined && submitted !== this.selection();
+    // Remembered on every change, so removing the last rule or device keeps the switch where it is.
+    if (submitted) this.chosenSelection = submitted;
+    if (switched && submitted === "filter") delete config["devices"];
+    const dropsFilter = !config["platform"] || (switched && submitted === "devices");
+    if (dropsFilter) delete config["filter"];
+    if (dropsFilter || config["filter_match"] === "all") delete config["filter_match"];
+  }
+
   private deviceIds(): string[] {
     const { hass, config } = this;
     if (!hass || !config) return [];
@@ -51,6 +88,24 @@ export class DevicesEditor extends HocBaseEditor<DevicesConfig> {
       for (const option of discoverFieldOptions(hass, id)) options.set(option.value, option);
     }
     return [...options.values()];
+  }
+
+  /** The device picker, or with an integration the switch and either the picker or the filter. */
+  private selectionSchema(options: FieldOption[]): FormSchemaItem[] {
+    const { hass, config } = this;
+    const platform = config?.platform;
+    const picker: FormSchemaItem = {
+      name: "devices",
+      selector: { device: { multiple: true, ...(platform ? { integration: platform } : {}) } },
+    };
+    if (!platform) return [picker];
+    const toggle = choiceSelector(hass, "selection", ["devices", "filter"], "selection");
+    if (this.selection() === "devices") return [toggle, picker];
+    return [
+      toggle,
+      filterSelector(hass, options),
+      choiceSelector(hass, "filter_match", ["all", "any"], "filter_match"),
+    ];
   }
 
   protected schema(): FormSchemaItem[] {
@@ -71,12 +126,7 @@ export class DevicesEditor extends HocBaseEditor<DevicesConfig> {
       { name: "device_title", selector: { text: {} } },
       choiceSelector(hass, "titles", ["text", "icon", "icon_text"], "column_titles"),
       { name: "platform", selector: { select: { mode: "dropdown", options: platformOptions } } },
-      {
-        name: "devices",
-        selector: {
-          device: { multiple: true, ...(config?.platform ? { integration: config.platform } : {}) },
-        },
-      },
+      ...this.selectionSchema(options),
       fieldsSelectorFromOptions(hass, options, "columns", true),
       {
         name: "sort_by",

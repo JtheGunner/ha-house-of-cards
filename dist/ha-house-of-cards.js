@@ -561,6 +561,7 @@ var Le = o`
 `, Re = {
 	device_not_found: "Gerät nicht gefunden",
 	no_devices: "Keine Geräte",
+	no_matching_devices: "Kein Gerät passt zum Filter",
 	choose_devices: "Wähle Geräte oder eine Integration",
 	unavailable: "Nicht verfügbar",
 	stars: "Sterne",
@@ -665,10 +666,18 @@ var Le = o`
 	state_success: "In Ordnung",
 	state_pending: "Warnung",
 	state_failure: "Fehler",
-	state_none: "Kein Status"
+	state_none: "Kein Status",
+	editor_selection: "Angezeigte Geräte",
+	selection_devices: "Geräte wählen",
+	selection_filter: "Filtern",
+	editor_filter: "Filter-Regeln",
+	editor_filter_match: "Ein Gerät muss erfüllen",
+	filter_match_all: "Alle Regeln",
+	filter_match_any: "Mindestens eine Regel"
 }, N = {
 	device_not_found: "Device not found",
 	no_devices: "No devices",
+	no_matching_devices: "No device matches the filter",
 	choose_devices: "Choose devices or an integration",
 	unavailable: "Unavailable",
 	stars: "Stars",
@@ -773,7 +782,14 @@ var Le = o`
 	state_success: "OK",
 	state_pending: "Warning",
 	state_failure: "Error",
-	state_none: "No status"
+	state_none: "No status",
+	editor_selection: "Listed devices",
+	selection_devices: "Choose devices",
+	selection_filter: "Filter",
+	editor_filter: "Filter rules",
+	editor_filter_match: "A device has to match",
+	filter_match_all: "All rules",
+	filter_match_any: "At least one rule"
 }, ze = {
 	en: N,
 	de: Re
@@ -1239,11 +1255,19 @@ function Dt(e, t, n) {
 	return t === "=" ? r === i : t === "!=" && r !== i;
 }
 function Ot(e, t) {
-	for (let n of e) if (Dt(Et(t, n.field), n.operator ?? "=", n.value)) return Tt(n.state);
-	return {};
+	return Dt(Et(t, e.field), e.operator ?? "=", e.value);
+}
+function kt(e, t) {
+	let n = e.find((e) => Ot(e, t));
+	return n ? Tt(n.state) : {};
+}
+function At(e, t, n) {
+	if (e.length === 0) return !0;
+	let r = (e) => Ot(e, n);
+	return t === "any" ? e.some(r) : e.every(r);
 }
 // src/core/editor.ts
-function kt(e, t) {
+function jt(e, t) {
 	let n = [];
 	for (let r = 0; r < e.length; r++) {
 		let i = e[r], a = e[r + 1];
@@ -1267,27 +1291,27 @@ function K(e, t, n, r) {
 		} }
 	};
 }
-function At(e, t, n = "layout") {
+function Mt(e, t, n = "layout") {
 	return K(e, "layout", t, n);
 }
-var jt = [
+var Nt = [
 	"none",
 	"number",
 	"text",
 	"date"
-], Mt = [
+], Pt = [
 	"short",
 	"long",
 	"relative"
-], Nt = {
+], Ft = {
 	number: [
 		"decimals",
 		"grouping",
 		"unit"
 	],
 	date: ["style"]
-}, Pt = ["tap_action", "hold_action"];
-function Ft(e, t, n = "fields", r = !1) {
+}, It = ["tap_action", "hold_action"];
+function Lt(e, t, n = "fields", r = !1) {
 	let i = (t) => e ? P(e, t) : t, a = [
 		"left",
 		"center",
@@ -1348,7 +1372,7 @@ function Ft(e, t, n = "fields", r = !1) {
 					},
 					format_type: {
 						label: i("format_type"),
-						selector: o("format_type", jt, "format_type")
+						selector: o("format_type", Nt, "format_type")
 					},
 					format_decimals: {
 						label: i("format_decimals"),
@@ -1369,7 +1393,7 @@ function Ft(e, t, n = "fields", r = !1) {
 					},
 					format_style: {
 						label: i("format_style"),
-						selector: o("format_style", Mt, "format_style")
+						selector: o("format_style", Pt, "format_style")
 					},
 					tap_action: {
 						label: i("tap_action"),
@@ -1384,10 +1408,10 @@ function Ft(e, t, n = "fields", r = !1) {
 		} }
 	};
 }
-function It(e, t, n = "fields") {
-	return Ft(e, e && t ? G(e, t) : [], n);
+function Rt(e, t, n = "fields") {
+	return Lt(e, e && t ? G(e, t) : [], n);
 }
-function Lt(e, t) {
+function zt(e, t) {
 	if (!e) return {
 		hasDevicePage: !1,
 		attributeUrls: []
@@ -1406,7 +1430,7 @@ function Lt(e, t) {
 		attributeUrls: [...r.values()]
 	};
 }
-function Rt(e, t) {
+function Bt(e, t) {
 	let n = (t) => e ? P(e, t) : t;
 	return {
 		name: "badge",
@@ -1429,7 +1453,7 @@ function Rt(e, t) {
 		} }
 	};
 }
-function zt(e, t, n) {
+function Vt(e, t, n) {
 	let r = (t) => e ? F(e, t) : t;
 	return {
 		name: "link",
@@ -1449,7 +1473,7 @@ function zt(e, t, n) {
 		} }
 	};
 }
-function Bt(e, t, n) {
+function Ht(e, t, n) {
 	return {
 		name: t,
 		selector: { select: {
@@ -1465,51 +1489,63 @@ function Bt(e, t, n) {
 		} }
 	};
 }
-function Vt(e, t) {
-	let n = (t) => e ? P(e, t) : t, r = Ct.map((t) => ({
-		value: t,
-		label: e ? F(e, `state_${t}`) : t
-	}));
+function Ut(e, t) {
+	let n = (t) => e ? P(e, t) : t;
 	return {
-		name: "status",
+		field: {
+			label: n("field"),
+			required: !0,
+			selector: { select: {
+				mode: "dropdown",
+				custom_value: !0,
+				options: t
+			} }
+		},
+		operator: {
+			label: n("operator"),
+			selector: { select: {
+				mode: "dropdown",
+				options: St.map((e) => ({
+					value: e,
+					label: e
+				}))
+			} }
+		},
+		value: {
+			label: n("value"),
+			selector: { text: {} }
+		}
+	};
+}
+function Wt(e, t) {
+	return {
+		name: e,
 		selector: { object: {
 			multiple: !0,
 			label_field: "field",
-			fields: {
-				field: {
-					label: n("field"),
-					required: !0,
-					selector: { select: {
-						mode: "dropdown",
-						custom_value: !0,
-						options: t
-					} }
-				},
-				operator: {
-					label: n("operator"),
-					selector: { select: {
-						mode: "dropdown",
-						options: St.map((e) => ({
-							value: e,
-							label: e
-						}))
-					} }
-				},
-				value: {
-					label: n("value"),
-					selector: { text: {} }
-				},
-				state: {
-					label: n("state"),
-					required: !0,
-					selector: { select: {
-						mode: "dropdown",
-						options: r
-					} }
-				}
-			}
+			fields: t
 		} }
 	};
+}
+function Gt(e, t) {
+	let n = Ct.map((t) => ({
+		value: t,
+		label: e ? F(e, `state_${t}`) : t
+	}));
+	return Wt("status", {
+		...Ut(e, t),
+		state: {
+			label: e ? P(e, "state") : "state",
+			required: !0,
+			selector: { select: {
+				mode: "dropdown",
+				options: n
+			} }
+		}
+	});
+}
+function Kt(e, t) {
+	return Wt("filter", Ut(e, t));
 }
 function q(e) {
 	if (typeof e == "string") return { key: e };
@@ -1520,18 +1556,18 @@ function q(e) {
 	} : { ...n };
 }
 var J = (e) => typeof e == "object" && !!e && !Array.isArray(e);
-function Ht(e) {
+function qt(e) {
 	let { format: t, tap_action: n, hold_action: r, ...i } = e, a = { ...i }, o = J(t) ? t : void 0;
 	a.format_type = typeof o?.type == "string" ? o.type : "none";
-	for (let e of Nt[a.format_type] ?? []) o?.[e] !== void 0 && (a[`format_${e}`] = o[e]);
+	for (let e of Ft[a.format_type] ?? []) o?.[e] !== void 0 && (a[`format_${e}`] = o[e]);
 	for (let [e, t] of [["tap_action", n], ["hold_action", r]]) a[e] = J(t) && typeof t.action == "string" ? t.action : "default";
 	return a;
 }
-function Ut(e, t) {
+function Jt(e, t) {
 	if (!J(e)) return e;
 	let n = J(t) ? t : {}, r = {};
-	for (let [t, n] of Object.entries(e)) !t.startsWith("format_") && !Pt.includes(t) && (r[t] = n);
-	let i = e.format_type, a = typeof i == "string" ? Nt[i] : void 0;
+	for (let [t, n] of Object.entries(e)) !t.startsWith("format_") && !It.includes(t) && (r[t] = n);
+	let i = e.format_type, a = typeof i == "string" ? Ft[i] : void 0;
 	if (typeof i == "string" && i !== "none") {
 		let t = J(n.format) ? n.format : void 0, o = t?.type === i ? { ...t } : { type: i };
 		for (let t of a ?? []) {
@@ -1540,13 +1576,13 @@ function Ut(e, t) {
 		}
 		r.format = o;
 	}
-	for (let t of Pt) {
+	for (let t of It) {
 		let i = e[t], a = n[t];
 		typeof i == "string" && i !== "default" && (r[t] = J(a) && a.action === i ? a : { action: i });
 	}
 	return r;
 }
-function Wt(e) {
+function Yt(e) {
 	if (typeof e == "string") return V(B(e));
 	if (!J(e) || typeof e.key != "string") return;
 	let { key: t, attribute: n } = e;
@@ -1555,32 +1591,32 @@ function Wt(e) {
 		...typeof n == "string" ? { attribute: n } : {}
 	}));
 }
-function Gt(e, t) {
+function Xt(e, t) {
 	let n = /* @__PURE__ */ new Map();
 	t.forEach((e, t) => {
-		let r = Wt(e);
+		let r = Yt(e);
 		r !== void 0 && n.set(r, [...n.get(r) ?? [], t]);
 	});
 	let r = /* @__PURE__ */ new Map(), i = e.map((e) => {
-		let t = Wt(e);
+		let t = Yt(e);
 		if (t === void 0) return;
 		let i = r.get(t) ?? 0;
 		return r.set(t, i + 1), n.get(t)?.[i];
 	}), a = new Set(i.filter((e) => e !== void 0));
 	return i.map((n, r) => n === void 0 ? e.length === t.length && !a.has(r) ? t[r] : void 0 : t[n]);
 }
-function Kt(e, t) {
-	let n = Array.isArray(e) ? e : [], r = Gt(n, Array.isArray(t) ? t : []);
-	return n.map((e, t) => Ut(e, r[t]));
+function Zt(e, t) {
+	let n = Array.isArray(e) ? e : [], r = Xt(n, Array.isArray(t) ? t : []);
+	return n.map((e, t) => Jt(e, r[t]));
 }
-function qt(e, t) {
+function Qt(e, t) {
 	return Array.isArray(e) ? e.flatMap((e) => {
 		if (typeof e != "object" || !e) return [];
 		let n = Object.fromEntries(Object.entries(e).filter(([, e]) => e != null && e !== ""));
 		return typeof n[t] == "string" ? [n] : [];
 	}) : [];
 }
-var Jt = class extends j {
+var Y = class extends j {
 	constructor(...e) {
 		super(...e), this.fieldListNames = [], this.columnListNames = [], this.ruleListNames = [], this.linkNames = [], this.actionNames = [], this.noneNames = [], this.pairs = [], this.onByDefaultNames = [], this.singleFieldNames = [], this.labelNames = {}, this.computeLabel = (e) => this.hass ? P(this.hass, this.labelNames[e.name] ?? e.name) : e.name;
 	}
@@ -1594,6 +1630,7 @@ var Jt = class extends j {
 		this.config = e;
 	}
 	finalizeConfig(e) {}
+	finalizeFormData(e) {}
 	formData() {
 		let e = { ...this.config };
 		for (let t of this.fieldListNames) {
@@ -1603,7 +1640,7 @@ var Jt = class extends j {
 				let n = this.defaultFields?.(t);
 				n?.length && (e[t] = n.map(q));
 			}
-			this.columnListNames.includes(t) && Array.isArray(e[t]) && (e[t] = e[t].map(Ht));
+			this.columnListNames.includes(t) && Array.isArray(e[t]) && (e[t] = e[t].map(qt));
 		}
 		for (let t of this.singleFieldNames) {
 			let n = e[t];
@@ -1616,7 +1653,7 @@ var Jt = class extends j {
 		}
 		for (let t of this.noneNames) e[t] ??= "none";
 		for (let t of this.onByDefaultNames) e[t] ??= !0;
-		return e;
+		return this.finalizeFormData(e), e;
 	}
 	valueChanged(e) {
 		e.stopPropagation();
@@ -1626,12 +1663,12 @@ var Jt = class extends j {
 		};
 		for (let e of this.fieldListNames) {
 			if (!(e in n)) continue;
-			let r = qt(this.columnListNames.includes(e) ? Kt(n[e], t[e]) : n[e], "key"), i = !Array.isArray(t[e]) || t[e].length === 0 ? (this.defaultFields?.(e) ?? []).map(q) : [], a = i.length > 0 && JSON.stringify(r) === JSON.stringify(i);
+			let r = Qt(this.columnListNames.includes(e) ? Zt(n[e], t[e]) : n[e], "key"), i = !Array.isArray(t[e]) || t[e].length === 0 ? (this.defaultFields?.(e) ?? []).map(q) : [], a = i.length > 0 && JSON.stringify(r) === JSON.stringify(i);
 			r.length > 0 && !a ? n[e] = r : delete n[e];
 		}
 		for (let e of this.singleFieldNames) {
 			if (!(e in n)) continue;
-			let [t] = qt([n[e]], "key");
+			let [t] = Qt([n[e]], "key");
 			t ? n[e] = t : delete n[e];
 		}
 		for (let e of this.linkNames) (n[e] === "none" || n[e] === !1) && delete n[e];
@@ -1644,7 +1681,7 @@ var Jt = class extends j {
 		}
 		for (let e of this.ruleListNames) {
 			if (!(e in n)) continue;
-			let t = qt(n[e], "field");
+			let t = Qt(n[e], "field");
 			t.length > 0 ? n[e] = t : delete n[e];
 		}
 		this.finalizeConfig(n), this.dispatchEvent(new CustomEvent("config-changed", {
@@ -1657,12 +1694,12 @@ var Jt = class extends j {
 		return !this.hass || !this.config ? D : T`<ha-form
       .hass=${this.hass}
       .data=${this.formData()}
-      .schema=${kt(this.schema(), this.pairs)}
+      .schema=${jt(this.schema(), this.pairs)}
       .computeLabel=${this.computeLabel}
       @value-changed=${this.valueChanged}
     ></ha-form>`;
 	}
-}, Yt = class extends Jt {
+}, $t = class extends Y {
 	constructor(...e) {
 		super(...e), this.singleFieldNames = ["badge"], this.onByDefaultNames = ["show_title", "expandable"];
 	}
@@ -1699,7 +1736,7 @@ var Jt = class extends j {
 				name: "name",
 				selector: { text: {} }
 			}],
-			Rt(this.hass, this.badgeOptions()),
+			Bt(this.hass, this.badgeOptions()),
 			{
 				name: "max_items",
 				selector: { number: {
@@ -1714,33 +1751,33 @@ var Jt = class extends j {
 			}
 		];
 	}
-}, Xt = "hoc-youtrack-issues-card", Zt = 5;
-function Y(e) {
+}, en = "hoc-youtrack-issues-card", tn = 5;
+function X(e) {
 	return typeof e == "string" ? e : "";
 }
-function Qt(e) {
+function nn(e) {
 	return typeof e == "string" && /^https?:\/\//i.test(e) ? e : void 0;
 }
-function $t(e) {
+function rn(e) {
 	let t = e.issues;
 	return Array.isArray(t) ? t.flatMap((e) => {
 		if (typeof e != "object" || !e) return [];
 		let t = e;
 		return typeof t.id == "string" ? [{
 			id: t.id,
-			summary: Y(t.summary),
-			state: Y(t.state),
-			priority: Y(t.priority),
-			assignee: Y(t.assignee),
-			url: Qt(t.url)
+			summary: X(t.summary),
+			state: X(t.state),
+			priority: X(t.priority),
+			assignee: X(t.assignee),
+			url: nn(t.url)
 		}] : [];
 	}) : [];
 }
-function en(e, t, n) {
-	let r = e.entities[t]?.device_id, i = r ? e.devices[r] : void 0, a = i?.name_by_user ?? i?.name ?? "", o = Y(n.attributes.friendly_name).trim(), s = a && o.startsWith(`${a} `) ? o.slice(a.length + 1) : o;
+function an(e, t, n) {
+	let r = e.entities[t]?.device_id, i = r ? e.devices[r] : void 0, a = i?.name_by_user ?? i?.name ?? "", o = X(n.attributes.friendly_name).trim(), s = a && o.startsWith(`${a} `) ? o.slice(a.length + 1) : o;
 	return a && s && s !== a ? `${a} · ${s}` : a || s || t;
 }
-function tn(e, t) {
+function on(e, t) {
 	let n = e.find((e) => e.url)?.url;
 	if (n && typeof t == "string" && t.trim() !== "") try {
 		return `${new URL(n).origin}/issues?q=${encodeURIComponent(t)}`;
@@ -1748,8 +1785,8 @@ function tn(e, t) {
 		return;
 	}
 }
-var nn = {
-	tag: Xt,
+var sn = {
+	tag: en,
 	ctor: class extends I {
 		static {
 			this.requiredKeys = ["entity"];
@@ -1913,7 +1950,7 @@ var nn = {
 			return t ? { entity: t.entity_id } : {};
 		}
 		static getConfigElement() {
-			return document.createElement(`${Xt}-editor`);
+			return document.createElement(`${en}-editor`);
 		}
 		toggleIssue(e) {
 			let t = new Set(this.openIssues);
@@ -1977,7 +2014,7 @@ var nn = {
 			if (!i || !a) return D;
 			let o = a.expandable !== !1 && e.length > n, s = Math.max(0, t - e.length), c = this.showAll ? s : Math.max(0, t - n);
 			if (c === 0 && !(o && this.showAll)) return D;
-			let l = F(i, "more"), u = s > 0 ? tn(e, r) : void 0, d = this.showAll ? F(i, "show_less") : `+${c} ${l}`;
+			let l = F(i, "more"), u = s > 0 ? on(e, r) : void 0, d = this.showAll ? F(i, "show_less") : `+${c} ${l}`;
 			return T`<div class="footer">
       ${o ? T`<button
               class="more"
@@ -2000,7 +2037,7 @@ var nn = {
 			let n = e.states[t.entity];
 			if (!n) return this.renderMessage("entity_not_found", !0);
 			if (!Array.isArray(n.attributes.issues)) return this.renderMessage("no_issue_list");
-			let r = $t(n.attributes), i = t.max_items ?? Zt, a = Math.max(L(n.state) ?? 0, r.length), o = this.showAll ? r : r.slice(0, i), s = t.name?.trim() || en(e, t.entity, n), c = this.badge(n);
+			let r = rn(n.attributes), i = t.max_items ?? tn, a = Math.max(L(n.state) ?? 0, r.length), o = this.showAll ? r : r.slice(0, i), s = t.name?.trim() || an(e, t.entity, n), c = this.badge(n);
 			return T`<ha-card>
       ${t.show_title === !1 ? c === D ? D : T`<div class="header header--badge-only">${c}</div>` : T`<div class="header">
               <div class="title"><span class="name">${s}</span></div>
@@ -2011,16 +2048,16 @@ var nn = {
     </ha-card>`;
 		}
 	},
-	editorTag: `${Xt}-editor`,
-	editorCtor: Yt,
+	editorTag: `${en}-editor`,
+	editorCtor: $t,
 	name: "YouTrack issues",
 	description: "The issues of a YouTrack query sensor, with coloured states and priorities."
 };
 // src/core/parts/field-tile.ts
-function rn(e, t) {
+function cn(e, t) {
 	return t.icon ? T`<ha-icon icon=${t.icon}></ha-icon>` : t.attribute ? T`<ha-icon icon="mdi:information-outline"></ha-icon>` : T`<ha-state-icon .hass=${e} .stateObj=${t.stateObj}></ha-state-icon>`;
 }
-function an(e, t, n = "tile") {
+function ln(e, t, n = "tile") {
 	let r = T`<span class="field__value"
       >${t.value}${t.unit ? T` <span class="field__unit">${t.unit}</span>` : D}</span
     >${t.trend ? Ie(t.trend) : D}`;
@@ -2029,14 +2066,14 @@ function an(e, t, n = "tile") {
     style="--c: ${t.color}"
     title=${t.label}
   >
-    <span class="chip">${rn(e, t)}</span>
+    <span class="chip">${cn(e, t)}</span>
     ${n === "inline" ? T`<span class="field__text">${r}</span>` : T`<span class="field__text">
             <span class="field__main">${r}</span>
             <span class="field__label">${t.label}</span>
           </span>`}
   </div>`;
 }
-var on = o`
+var un = o`
   .field {
     --c: var(--primary-color);
     display: flex;
@@ -2110,13 +2147,13 @@ var on = o`
   }
 `;
 // src/core/link.ts
-function sn(e, t, n, r) {
+function dn(e, t, n, r) {
 	for (let i of [e, t]) {
-		let e = cn(i, n, r);
+		let e = fn(i, n, r);
 		if (e) return e;
 	}
 }
-function cn(e, t, n) {
+function fn(e, t, n) {
 	if (e === !0 || e === "device") {
 		let e = t?.configuration_url;
 		return R(e) ? e : void 0;
@@ -2130,7 +2167,7 @@ function cn(e, t, n) {
 	return typeof a == "string" && R(a) ? a : void 0;
 }
 // src/core/resolver.ts
-function X(e, t, n) {
+function pn(e, t, n) {
 	let r = {};
 	for (let i of Object.values(e.entities)) {
 		if (i.device_id !== t || n !== void 0 && i.platform !== n) continue;
@@ -2139,7 +2176,7 @@ function X(e, t, n) {
 	}
 	return r;
 }
-function ln(e, t) {
+function mn(e, t) {
 	let n = /* @__PURE__ */ new Set();
 	for (let r of Object.values(e.entities)) r.platform === t && r.device_id && n.add(r.device_id);
 	return [...n].map((t) => {
@@ -2151,17 +2188,17 @@ function ln(e, t) {
 	}).sort((e, t) => e.name.localeCompare(t.name));
 }
 // src/core/fields-card.ts
-function un(e) {
+function hn(e) {
 	return e === "compact" || e === "list" ? e : "standard";
 }
-function dn(e) {
+function gn(e) {
 	if (e !== void 0 && !(Array.isArray(e) && e.every((e) => typeof e == "string" || typeof e == "object" && !!e && typeof e.key == "string"))) throw Error("`fields` must be a list of sensor keys or objects with a `key`");
 }
-var fn = class extends I {
+var _n = class extends I {
 	static {
 		this.styles = [
 			...I.styles,
-			on,
+			un,
 			dt,
 			o`
       ha-card {
@@ -2191,7 +2228,7 @@ var fn = class extends I {
 	}
 	customStatus(e) {
 		let t = this.config?.status;
-		return t?.length ? Ot(t, e) : void 0;
+		return t?.length ? kt(t, e) : void 0;
 	}
 	get dotKey() {}
 	get statusKeys() {
@@ -2201,7 +2238,7 @@ var fn = class extends I {
 		return this.config?.device;
 	}
 	setConfig(e) {
-		dn(e.fields), super.setConfig(e);
+		gn(e.fields), super.setConfig(e);
 	}
 	renderBadge(e, t) {
 		let { hass: n, config: r } = this;
@@ -2219,15 +2256,15 @@ var fn = class extends I {
 	renderFields(e, t) {
 		let { hass: n } = this;
 		return !n || e.length === 0 ? D : t === "compact" ? T`<div class="inline-fields">
-        ${e.map((e) => an(n, e, "inline"))}
-      </div>` : t === "list" ? T`<div class="rows">${e.map((e) => an(n, e, "row"))}</div>` : T`<div class="grid">${e.map((e) => an(n, e, "tile"))}</div>`;
+        ${e.map((e) => ln(n, e, "inline"))}
+      </div>` : t === "list" ? T`<div class="rows">${e.map((e) => ln(n, e, "row"))}</div>` : T`<div class="grid">${e.map((e) => ln(n, e, "tile"))}</div>`;
 	}
 	renderContent() {
 		let { hass: e, config: t } = this;
 		if (!e || !t) return T``;
 		let n = this.deviceId(), r = n ? e.devices[n] : void 0;
 		if (!n || !r) return this.renderMessage("device_not_found", !0);
-		let i = r.name_by_user ?? r.name ?? n, a = t.name?.trim() || i, o = t.show_status !== !1, s = X(e, n, this.platform), c = un(t.layout), l = W(e, s, (t.fields?.length ? t.fields : this.defaultFields(c, s)).map(B), i), u = W(e, s, this.statusKeys.map((e) => ({ key: e })), i), d = o ? this.customStatus(s) : void 0, f = d ? d.color : o ? ut(u) : void 0, p = d ? d.tone === "failure" : u.some((e) => e.tone === "failure"), ee = sn(t.link, t.link_url, r, s), m = this.dotKey ? s[this.dotKey]?.state : void 0, te = o ? d ? Fe(d.color) : m === void 0 ? D : Pe(m) : D, h = this.renderBadge(s, i);
+		let i = r.name_by_user ?? r.name ?? n, a = t.name?.trim() || i, o = t.show_status !== !1, s = pn(e, n, this.platform), c = hn(t.layout), l = W(e, s, (t.fields?.length ? t.fields : this.defaultFields(c, s)).map(B), i), u = W(e, s, this.statusKeys.map((e) => ({ key: e })), i), d = o ? this.customStatus(s) : void 0, f = d ? d.color : o ? ut(u) : void 0, p = d ? d.tone === "failure" : u.some((e) => e.tone === "failure"), ee = dn(t.link, t.link_url, r, s), m = this.dotKey ? s[this.dotKey]?.state : void 0, te = o ? d ? Fe(d.color) : m === void 0 ? D : Pe(m) : D, h = this.renderBadge(s, i);
 		return T`<ha-card
       class=${p ? "alert" : ""}
       style=${f ? `--hoc-accent: ${f}` : ""}
@@ -2246,7 +2283,7 @@ var fn = class extends I {
       ${this.renderFields(l, c)}
     </ha-card>`;
 	}
-}, pn = "github_pulse", mn = "youtrack", hn = [
+}, vn = "github_pulse", yn = "youtrack", bn = [
 	"stars",
 	"forks",
 	"open_issues",
@@ -2256,7 +2293,7 @@ var fn = class extends I {
 		trend: "commits_vs_last_month"
 	},
 	"latest_release"
-], gn = [
+], xn = [
 	{
 		key: "contributions_this_month",
 		trend: "commits_vs_last_month"
@@ -2264,15 +2301,15 @@ var fn = class extends I {
 	"current_streak",
 	"longest_streak",
 	"top_language"
-], _n = [
+], Sn = [
 	"issues_open",
 	"issues_overdue",
 	"issues_critical_open",
 	"issues_created_7d",
 	"issues_resolved_7d"
 ], Z = {
-	[pn]: {
-		platform: pn,
+	[vn]: {
+		platform: vn,
 		label: "GitHub Pulse",
 		columns: [
 			"ci_state",
@@ -2291,21 +2328,21 @@ var fn = class extends I {
 		}],
 		layouts: {
 			compact: ["stars", "latest_release"],
-			standard: hn,
-			list: hn
+			standard: bn,
+			list: bn
 		},
 		variant: {
 			marker: "contributions_this_month",
 			layouts: {
 				compact: ["contributions_this_month", "current_streak"],
-				standard: gn,
-				list: gn
+				standard: xn,
+				list: xn
 			}
 		},
 		dotKey: "ci_state"
 	},
-	[mn]: {
-		platform: mn,
+	[yn]: {
+		platform: yn,
 		label: "YouTrack",
 		columns: [
 			"issues_open",
@@ -2322,31 +2359,31 @@ var fn = class extends I {
 			state: "failure"
 		}],
 		layouts: {
-			compact: _n,
-			standard: _n,
-			list: _n
+			compact: Sn,
+			standard: Sn,
+			list: Sn
 		},
 		statusKeys: ["has_overdue", "has_critical_open"]
 	}
 };
-function Q(e, t) {
+function Cn(e, t) {
 	for (let n of Object.values(e.entities)) {
 		if (n.device_id !== t) continue;
 		let e = Z[n.platform];
 		if (e) return e;
 	}
 }
-var vn = 6;
-function yn(e, t, n) {
-	if (!e) return Object.keys(n).slice(0, vn);
+var wn = 6;
+function Tn(e, t, n) {
+	if (!e) return Object.keys(n).slice(0, wn);
 	let r = e.variant;
 	return (r && r.marker in n ? r.layouts : e.layouts)[t];
 }
-function bn(e, t, n) {
+function En(e, t, n) {
 	let r = n.variant?.marker;
 	return r ? Object.values(e.entities).some((e) => e.device_id === t && e.platform === n.platform && e.translation_key === r) : !1;
 }
-function xn(e, t, n) {
+function Q(e, t, n) {
 	let r = (t) => {
 		let n = e.devices[t];
 		return n?.name_by_user ?? n?.name ?? t;
@@ -2357,9 +2394,9 @@ function xn(e, t, n) {
 	}));
 	if (!n) return [];
 	let i = Z[n];
-	return ln(e, n).filter((t) => !i || !bn(e, t.id, i));
+	return mn(e, n).filter((t) => !i || !En(e, t.id, i));
 }
-function Sn(e) {
+function Dn(e) {
 	let t = /* @__PURE__ */ new Set();
 	for (let n of Object.values(e.entities)) n.device_id && e.devices[n.device_id] && t.add(n.platform);
 	return [...t].map((e) => ({
@@ -2368,28 +2405,28 @@ function Sn(e) {
 	})).sort((e, t) => e.label.localeCompare(t.label));
 }
 // src/cards/generic/device/editor.ts
-var Cn = class extends Jt {
+var On = class extends Y {
 	constructor(...e) {
 		super(...e), this.fieldListNames = ["fields"], this.singleFieldNames = ["badge"], this.ruleListNames = ["status"], this.linkNames = ["link"], this.onByDefaultNames = ["show_title", "show_status"];
 	}
 	defaultFields(e) {
 		let { hass: t, config: n } = this, r = n?.device;
 		if (e !== "fields" || !t || !r) return;
-		let i = Q(t, r), a = X(t, r, i?.platform);
-		return yn(i, un(n.layout), a).filter((e) => B(e).key in a);
+		let i = Cn(t, r), a = pn(t, r, i?.platform);
+		return Tn(i, hn(n.layout), a).filter((e) => B(e).key in a);
 	}
 	finalizeConfig(e) {
 		e.link && delete e.link_url;
 	}
 	schema() {
-		let e = this.config?.device, t = this.hass, n = t && e ? G(t, e) : [], r = this.config?.show_title !== !1, { hasDevicePage: i, attributeUrls: a } = Lt(t, e ? [e] : []);
+		let e = this.config?.device, t = this.hass, n = t && e ? G(t, e) : [], r = this.config?.show_title !== !1, { hasDevicePage: i, attributeUrls: a } = zt(t, e ? [e] : []);
 		return [
 			{
 				name: "device",
 				required: !0,
 				selector: { device: {} }
 			},
-			At(t, [
+			Mt(t, [
 				"compact",
 				"standard",
 				"list"
@@ -2402,8 +2439,8 @@ var Cn = class extends Jt {
 				name: "name",
 				selector: { text: {} }
 			}] : [],
-			Rt(t, n),
-			...r ? [zt(t, i, a)] : [],
+			Bt(t, n),
+			...r ? [Vt(t, i, a)] : [],
 			...r && !this.config?.link ? [{
 				name: "link_url",
 				selector: { text: { type: "url" } }
@@ -2412,19 +2449,19 @@ var Cn = class extends Jt {
 				name: "show_status",
 				selector: { boolean: {} }
 			},
-			...this.config?.show_status === !1 ? [] : [Vt(t, n)],
-			It(t, e)
+			...this.config?.show_status === !1 ? [] : [Gt(t, n)],
+			Rt(t, e)
 		];
 	}
-}, wn = "hoc-device-card", Tn = {
-	tag: wn,
-	ctor: class extends fn {
+}, kn = "hoc-device-card", An = {
+	tag: kn,
+	ctor: class extends _n {
 		static {
 			this.requiredKeys = ["device"];
 		}
 		preset() {
 			let e = this.config?.device;
-			return this.hass && e ? Q(this.hass, e) : void 0;
+			return this.hass && e ? Cn(this.hass, e) : void 0;
 		}
 		get platform() {
 			return this.preset()?.platform;
@@ -2437,46 +2474,46 @@ var Cn = class extends Jt {
 			return [...e?.dotKey ? [e.dotKey] : [], ...e?.statusKeys ?? []];
 		}
 		defaultFields(e, t) {
-			return yn(this.preset(), e, t);
+			return Tn(this.preset(), e, t);
 		}
 		static getStubConfig(e) {
 			let t = Object.values(e.entities).find((t) => t.device_id && e.states[t.entity_id]);
 			return t?.device_id ? { device: t.device_id } : {};
 		}
 		static getConfigElement() {
-			return document.createElement(`${wn}-editor`);
+			return document.createElement(`${kn}-editor`);
 		}
 	},
-	editorTag: `${wn}-editor`,
-	editorCtor: Cn,
+	editorTag: `${kn}-editor`,
+	editorCtor: On,
 	name: "Device",
 	description: "Any device: choose which sensors and attributes to show, in colour. GitHub Pulse and YouTrack devices come with defaults."
 };
-function En(e, t) {
-	return typeof e == "string" ? e.replace(/\{\{\s*(\w+)\s*\}\}/g, (e, n) => t[n] ?? e) : Array.isArray(e) ? e.map((e) => En(e, t)) : typeof e == "object" && e ? Object.fromEntries(Object.entries(e).map(([e, n]) => [e, En(n, t)])) : e;
+function jn(e, t) {
+	return typeof e == "string" ? e.replace(/\{\{\s*(\w+)\s*\}\}/g, (e, n) => t[n] ?? e) : Array.isArray(e) ? e.map((e) => jn(e, t)) : typeof e == "object" && e ? Object.fromEntries(Object.entries(e).map(([e, n]) => [e, jn(n, t)])) : e;
 }
-function Dn(e, t, n) {
+function Mn(e, t, n) {
 	let r = e?.entity ?? n;
 	return r === void 0 ? Object.values(t).find((e) => e !== void 0)?.entity_id : t[r]?.entity_id;
 }
 function $(e, t) {
 	return !e || e.action === "none" ? !1 : e.action === "more-info" ? t.entityId !== void 0 : e.action === "fire-dom-event";
 }
-function On(e, t, n) {
+function Nn(e, t, n) {
 	e.dispatchEvent(new CustomEvent(t, {
 		detail: n,
 		bubbles: !0,
 		composed: !0
 	}));
 }
-function kn(e, t, n) {
-	t && $(t, n) && (t.action === "more-info" ? On(e, "hass-more-info", { entityId: n.entityId }) : On(e, "ll-custom", En(t, {
+function Pn(e, t, n) {
+	t && $(t, n) && (t.action === "more-info" ? Nn(e, "hass-more-info", { entityId: n.entityId }) : Nn(e, "ll-custom", jn(t, {
 		entity: n.entityId ?? "",
 		device_id: n.deviceId,
 		device_name: n.deviceName
 	})));
 }
-var An = class {
+var Fn = class {
 	constructor(e, t, n = 500) {
 		this.onTap = e, this.onHold = t, this.holdMs = n, this.pressed = !1, this.held = !1, this.onPointerDown = () => {
 			this.clearTimer(), this.pressed = !0, this.held = !1, this.timer = setTimeout(() => {
@@ -2499,14 +2536,20 @@ var An = class {
 	clearTimer() {
 		this.timer !== void 0 && clearTimeout(this.timer), this.timer = void 0;
 	}
-}, jn = class extends Jt {
+}, In = class extends Y {
 	constructor(...e) {
-		super(...e), this.fieldListNames = ["columns"], this.columnListNames = ["columns"], this.ruleListNames = ["status"], this.linkNames = ["link"], this.actionNames = ["tap_action", "hold_action"], this.pairs = [
+		super(...e), this.fieldListNames = ["columns"], this.columnListNames = ["columns"], this.ruleListNames = ["status", "filter"], this.linkNames = ["link"], this.actionNames = ["tap_action", "hold_action"], this.pairs = [
 			["name", "device_title"],
 			["sort_by", "sort_order"],
 			["link", "shorten_names"],
 			["tap_action", "hold_action"]
 		], this.labelNames = { name: "title" }, this.noneNames = ["platform"];
+	}
+	static {
+		this.properties = {
+			...Y.properties,
+			chosenSelection: { state: !0 }
+		};
 	}
 	valueChanged(e) {
 		let { devices: t } = e.detail.value;
@@ -2515,9 +2558,23 @@ var An = class {
 			devices: [...new Set(t)]
 		}), super.valueChanged(e);
 	}
+	selection() {
+		return this.config?.devices?.length ? "devices" : this.config?.filter?.length ? "filter" : this.chosenSelection ?? "devices";
+	}
+	finalizeFormData(e) {
+		e.selection = this.selection(), e.filter_match ??= "all";
+	}
+	finalizeConfig(e) {
+		let t = e.selection;
+		delete e.selection;
+		let n = t !== void 0 && t !== this.selection();
+		t && (this.chosenSelection = t), n && t === "filter" && delete e.devices;
+		let r = !e.platform || n && t === "devices";
+		r && delete e.filter, (r || e.filter_match === "all") && delete e.filter_match;
+	}
 	deviceIds() {
 		let { hass: e, config: t } = this;
-		return !e || !t ? [] : xn(e, t.devices, t.platform).map((e) => e.id);
+		return !e || !t ? [] : Q(e, t.devices, t.platform).map((e) => e.id);
 	}
 	columnOptions(e) {
 		let { hass: t } = this;
@@ -2526,8 +2583,24 @@ var An = class {
 		for (let r of e) for (let e of G(t, r)) n.set(e.value, e);
 		return [...n.values()];
 	}
+	selectionSchema(e) {
+		let { hass: t, config: n } = this, r = n?.platform, i = {
+			name: "devices",
+			selector: { device: {
+				multiple: !0,
+				...r ? { integration: r } : {}
+			} }
+		};
+		if (!r) return [i];
+		let a = K(t, "selection", ["devices", "filter"], "selection");
+		return this.selection() === "devices" ? [a, i] : [
+			a,
+			Kt(t, e),
+			K(t, "filter_match", ["all", "any"], "filter_match")
+		];
+	}
 	schema() {
-		let { hass: e, config: t } = this, n = this.deviceIds(), r = this.columnOptions(n), { hasDevicePage: i, attributeUrls: a } = Lt(e, n), o = !!e && xn(e, t?.devices, t?.platform).some((e) => e.name.includes("/")), s = e ? Sn(e) : [], c = [{
+		let { hass: e, config: t } = this, n = this.deviceIds(), r = this.columnOptions(n), { hasDevicePage: i, attributeUrls: a } = zt(e, n), o = !!e && Q(e, t?.devices, t?.platform).some((e) => e.name.includes("/")), s = e ? Dn(e) : [], c = [{
 			value: "none",
 			label: e ? F(e, "platform_none") : "none"
 		}, ...s];
@@ -2552,14 +2625,8 @@ var An = class {
 					options: c
 				} }
 			},
-			{
-				name: "devices",
-				selector: { device: {
-					multiple: !0,
-					...t?.platform ? { integration: t.platform } : {}
-				} }
-			},
-			Ft(e, r, "columns", !0),
+			...this.selectionSchema(r),
+			Lt(e, r, "columns", !0),
 			{
 				name: "sort_by",
 				selector: { select: {
@@ -2572,18 +2639,18 @@ var An = class {
 				} }
 			},
 			K(e, "order", ["asc", "desc"], "sort_order"),
-			zt(e, i, a),
+			Vt(e, i, a),
 			...o || t?.shorten_names ? [{
 				name: "shorten_names",
 				selector: { boolean: {} }
 			}] : [],
-			Bt(e, "tap_action", t?.tap_action),
-			Bt(e, "hold_action", t?.hold_action),
+			Ht(e, "tap_action", t?.tap_action),
+			Ht(e, "hold_action", t?.hold_action),
 			{
 				name: "show_status",
 				selector: { boolean: {} }
 			},
-			...t?.show_status ? [Vt(e, r)] : [],
+			...t?.show_status ? [Gt(e, r)] : [],
 			{
 				name: "max_height",
 				selector: { number: {
@@ -2594,31 +2661,34 @@ var An = class {
 			}
 		];
 	}
-}, Mn = "hoc-devices-card", Nn = 4, Pn = {
+}, Ln = "hoc-devices-card", Rn = 4, zn = {
 	deviceId: "",
 	deviceName: ""
 };
-function Fn(e) {
+function Bn(e) {
 	return e.tap_action ?? { action: "more-info" };
 }
-function In(e, t) {
+function Vn(e, t) {
 	return {
-		entityId: Dn(e, t.entities, t.defaultKey),
+		entityId: Mn(e, t.entities, t.defaultKey),
 		deviceId: t.deviceId,
 		deviceName: t.deviceName
 	};
 }
-function Ln(e, t) {
+function Hn(e) {
+	return e.devices?.length || !e.platform || !Array.isArray(e.filter) ? [] : e.filter.filter((e) => typeof e?.field == "string");
+}
+function Un(e, t) {
 	if (e.align) return e.align;
 	if (e.format?.type === "text" || e.key === "ci_state" && !e.attribute) return "left";
 	let n = t.flatMap((t) => t.views.get(V(e)) ?? []);
 	return n.length > 0 && n.every((e) => typeof e.raw == "number") ? "right" : "left";
 }
-function Rn(e, t) {
+function Wn(e, t) {
 	return t === "name" ? e.name : e.views.get(t)?.raw ?? null;
 }
-function zn(e, t, n, r) {
-	let i = Rn(e, n), a = Rn(t, n);
+function Gn(e, t, n, r) {
+	let i = Wn(e, n), a = Wn(t, n);
 	if (i === null && a === null) return e.name.localeCompare(t.name);
 	if (i === null) return 1;
 	if (a === null) return -1;
@@ -2626,9 +2696,9 @@ function zn(e, t, n, r) {
 	return o = typeof i == "number" && typeof a == "number" ? i - a : typeof i == "number" ? -1 : typeof a == "number" ? 1 : i.localeCompare(a), o === 0 ? e.name.localeCompare(t.name) : o * r;
 }
 // src/registry.ts
-var Bn = [
+var Kn = [
 	{
-		tag: Mn,
+		tag: Ln,
 		ctor: class extends I {
 			constructor(...e) {
 				super(...e), this.targets = /* @__PURE__ */ new Map(), this.trackers = /* @__PURE__ */ new Map(), this.cellTrackers = /* @__PURE__ */ new Map(), this.cellSpecs = /* @__PURE__ */ new Map();
@@ -2734,23 +2804,23 @@ var Bn = [
 				];
 			}
 			static getConfigElement() {
-				return document.createElement(`${Mn}-editor`);
+				return document.createElement(`${Ln}-editor`);
 			}
 			static getStubConfig(e) {
-				let t = Object.keys(Z).find((t) => Object.values(e.entities).some((e) => e.platform === t && e.device_id)) ?? Sn(e)[0]?.value;
+				let t = Object.keys(Z).find((t) => Object.values(e.entities).some((e) => e.platform === t && e.device_id)) ?? Dn(e)[0]?.value;
 				return t ? { platform: t } : {};
 			}
 			run(e, t) {
 				let n = this.targets.get(e);
-				n && kn(this, t, In(t, n));
+				n && Pn(this, t, Vn(t, n));
 			}
 			tracker(e) {
 				let t = this.trackers.get(e);
-				return t || (t = new An(() => this.run(e, this.config?.tap_action), () => this.run(e, this.config?.hold_action)), this.trackers.set(e, t)), t;
+				return t || (t = new Fn(() => this.run(e, this.config?.tap_action), () => this.run(e, this.config?.hold_action)), this.trackers.set(e, t)), t;
 			}
 			cellContext(e, t, n) {
 				let r = this.targets.get(e);
-				return r ? In(n, {
+				return r ? Vn(n, {
 					...r,
 					defaultKey: t.key
 				}) : void 0;
@@ -2764,9 +2834,9 @@ var Bn = [
 						let r = this.cellSpecs.get(n);
 						if (!r) return;
 						let i = t(r), a = this.cellContext(e, r, i);
-						a && kn(this, i, a);
+						a && Pn(this, i, a);
 					};
-					r = new An(() => t(Fn), () => t((e) => e.hold_action)), this.cellTrackers.set(n, r);
+					r = new Fn(() => t(Bn), () => t((e) => e.hold_action)), this.cellTrackers.set(n, r);
 				}
 				return r;
 			}
@@ -2795,7 +2865,7 @@ var Bn = [
 				}, e.tapActive, t);
 			}
 			wrapCell(e, t, n) {
-				let r = Fn(t), i = $(r, this.cellContext(e, t, r) ?? Pn), a = $(t.hold_action, this.cellContext(e, t, t.hold_action) ?? Pn);
+				let r = Bn(t), i = $(r, this.cellContext(e, t, r) ?? zn), a = $(t.hold_action, this.cellContext(e, t, t.hold_action) ?? zn);
 				return !i && !a ? n : this.gesture(this.cellTracker(e, t), {
 					tap: a ? "cell-action cell-action--holdable" : "cell-action",
 					hold: "cell-action cell-action--holdable cell-action--hold"
@@ -2803,16 +2873,25 @@ var Bn = [
 			}
 			rows(e) {
 				let { hass: t, config: n } = this;
-				return !t || !n ? [] : xn(t, n.devices, n.platform).map((r) => {
-					let i = Q(t, r.id), a = X(t, r.id, i?.platform), o = W(t, a, e, r.name), s = Ot(n.status?.length ? n.status : i?.rowStatus ?? [], a), c = {
+				if (!t || !n) return [];
+				let r = Hn(n);
+				return Q(t, n.devices, n.platform).map((e) => {
+					let n = Cn(t, e.id);
+					return {
+						device: e,
+						preset: n,
+						entities: pn(t, e.id, n?.platform)
+					};
+				}).filter(({ entities: e }) => At(r, n.filter_match, e)).map(({ device: r, preset: i, entities: a }) => {
+					let o = W(t, a, e, r.name), s = kt(n.status?.length ? n.status : i?.rowStatus ?? [], a), c = {
 						entities: a,
 						defaultKey: e[0]?.key,
 						deviceId: r.id,
 						deviceName: r.name
-					}, l = $(n.tap_action, In(n.tap_action, c)), u = $(n.hold_action, In(n.hold_action, c));
+					}, l = $(n.tap_action, Vn(n.tap_action, c)), u = $(n.hold_action, Vn(n.hold_action, c));
 					return this.targets.set(r.id, c), {
 						id: r.id,
-						url: l ? void 0 : sn(n.link, void 0, t.devices[r.id], a),
+						url: l ? void 0 : dn(n.link, void 0, t.devices[r.id], a),
 						tapActive: l,
 						holdActive: u,
 						statusColor: s.color,
@@ -2825,8 +2904,8 @@ var Bn = [
 				let { hass: e, config: t } = this;
 				if (!e || !t) return [];
 				if (t.columns?.length) return t.columns.map(B);
-				let n = xn(e, t.devices, t.platform)[0], r = (t.platform ? Z[t.platform] : void 0) ?? (n ? Q(e, n.id) : void 0);
-				return r ? r.columns.map(B) : n ? Object.keys(X(e, n.id)).slice(0, Nn).map((e) => ({ key: e })) : [];
+				let n = Q(e, t.devices, t.platform)[0], r = (t.platform ? Z[t.platform] : void 0) ?? (n ? Cn(e, n.id) : void 0);
+				return r ? r.columns.map(B) : n ? Object.keys(pn(e, n.id)).slice(0, Rn).map((e) => ({ key: e })) : [];
 			}
 			renderCell(e, t, n, r) {
 				let i = `text-align: ${r}`;
@@ -2844,13 +2923,13 @@ var Bn = [
 			renderContent() {
 				let { hass: e, config: t } = this;
 				if (!e || !t) return T``;
-				let n = this.columnSpecs(), r = t.sort_by ?? "name", i = t.sort_order === "desc" ? -1 : 1, a = this.rows(n).sort((e, t) => zn(e, t, r, i));
-				if (a.length === 0) return this.renderMessage(t.devices?.length || t.platform ? "no_devices" : "choose_devices");
-				let o = t.column_titles ?? "text", s = n.map((e) => Ln(e, a)), c = n.map((t) => {
+				let n = this.columnSpecs(), r = t.sort_by ?? "name", i = t.sort_order === "desc" ? -1 : 1, a = this.rows(n).sort((e, t) => Gn(e, t, r, i));
+				if (a.length === 0) return Q(e, t.devices, t.platform).length > 0 ? this.renderMessage("no_matching_devices") : this.renderMessage(t.devices?.length || t.platform ? "no_devices" : "choose_devices");
+				let o = t.column_titles ?? "text", s = n.map((e) => Un(e, a)), c = n.map((t) => {
 					let n = V(t), r = a.map((e) => e.views.get(n)).find((e) => e !== void 0);
 					return {
 						text: t.name ?? r?.entityLabel ?? H(t.key),
-						icon: r ? rn(e, t.icon ? {
+						icon: r ? cn(e, t.icon ? {
 							...r,
 							icon: t.icon
 						} : r) : D,
@@ -2892,20 +2971,20 @@ var Bn = [
     </ha-card>`;
 			}
 		},
-		editorTag: `${Mn}-editor`,
-		editorCtor: jn,
+		editorTag: `${Ln}-editor`,
+		editorCtor: In,
 		name: "Devices",
 		description: "Several devices as a sortable table with selectable columns. GitHub Pulse and YouTrack come with defaults."
 	},
-	nn,
-	Tn
+	sn,
+	An
 ];
-function Vn(e, t) {
+function qn(e, t) {
 	customElements.get(e) || customElements.define(e, t);
 }
-function Hn(e = Bn) {
+function Jn(e = Kn) {
 	window.customCards ??= [];
-	for (let t of e) Vn(t.tag, t.ctor), t.editorTag && t.editorCtor && Vn(t.editorTag, t.editorCtor), window.customCards.some((e) => e.type === t.tag) || window.customCards.push({
+	for (let t of e) qn(t.tag, t.ctor), t.editorTag && t.editorCtor && qn(t.editorTag, t.editorCtor), window.customCards.some((e) => e.type === t.tag) || window.customCards.push({
 		type: t.tag,
 		name: t.name,
 		description: t.description,
@@ -2913,5 +2992,5 @@ function Hn(e = Bn) {
 	});
 }
 // src/index.ts
-Hn();
-export { Hn as registerCards };
+Jn();
+export { Jn as registerCards };
