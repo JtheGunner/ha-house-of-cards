@@ -2679,6 +2679,11 @@ var In = o`
     color: var(--secondary-text-color);
     --mdc-icon-size: 18px;
   }
+  /* A long value must wrap beside the icon, not squeeze it until the two overlap. */
+  .stack__values--icon .stack__label {
+    flex: none;
+    max-width: 100%;
+  }
   .stack__value {
     min-width: 0;
     margin: 0;
