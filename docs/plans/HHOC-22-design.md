@@ -30,15 +30,15 @@ One block per device, separated by the existing divider:
 
 - First line: status dot and name, with the same link, tap and hold behaviour as in the table.
 - Below: one wrapping line of items, each an icon followed by its value, in column order.
-- A legend once above the list names every icon (icon and column title), because a tooltip is not reachable on a touchscreen.
+- No legend: the user tried one on a phone and removed it, as it took too much room.
 - Each item shows the icon of its own device's sensor; `ci_state` has one fixed icon, and an attribute column without `icon` shows its title instead.
-- Items show the icon, whatever `column_titles` says; that option applies to the table only. A column no device has a value for appears in neither the legend nor the lines.
+- Items show the icon, whatever `column_titles` says; that option applies to the table only. A column no device has a value for does not appear.
 - A value that does not exist is left out of the line.
 - Each item carries the column title as tooltip and accessible name.
 - `title_color`, `color`, formats, trend arrows, units and cell actions apply as in the table. `align` has no effect.
 - The name column title (`device_title`) is not shown.
 - Long names and values wrap, so a block never overflows.
-- Sorting works as in the table. `max_height` limits the list; the legend stays above it.
+- Sorting and `max_height` work as in the table.
 
 ### Stacked layout: variants
 
@@ -50,7 +50,7 @@ The first version showed a grid of labelled values. On a real phone, with two ca
 | Line of icons and values (chosen)   | Everything stays visible in two or three lines; the icons have to be learned |
 | One column at a time, chosen on top | Best for comparing; never shows all values of a device together              |
 
-Chosen by the user. The legend answers the learning cost.
+Chosen by the user, who accepts learning the icons.
 
 ### Choosing the layout
 
@@ -68,7 +68,7 @@ Limit: if only the values get shorter while the card is stacked, it stays stacke
 
 ## Testing
 
-- Unit tests: stacked rendering (icons for every `column_titles` value, legend, columns without an icon, missing values), forced `table` and `stacked`, automatic switching in both directions with stubbed widths, actions in the stacked layout, editor option.
+- Unit tests: stacked rendering (icons for every `column_titles` value, columns without an icon, missing values), forced `table` and `stacked`, automatic switching in both directions with stubbed widths, actions in the stacked layout, editor option.
 - Existing table tests pass unchanged.
 - Visual check at 360 px, at half that width (two cards side by side) and at desktop width.
 - Card documentation and changelog updated.

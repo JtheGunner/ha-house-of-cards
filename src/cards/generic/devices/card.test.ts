@@ -987,13 +987,11 @@ describe("hoc-devices-card stacked layout", () => {
     expect(item?.querySelector(".stack__value")?.textContent?.trim()).toBe("50");
   });
 
-  it("names every icon once in a legend above the scroll area", async () => {
+  it("shows no list of the columns above the devices", async () => {
     const { root } = await stacked({ columns: starred });
-    const keys = [...root.querySelectorAll(".stack__key")];
-    expect(keys.map((key) => key.textContent?.trim())).toEqual(["Stars"]);
-    expect(keys[0]?.querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:star");
-    expect(root.querySelector(".stack__legend")).not.toBeNull();
-    expect(root.querySelector(".scroll .stack__legend")).toBeNull();
+    expect(root.querySelector("ha-card > ul")).toBeNull();
+    // One per value: the third repository has none.
+    expect(root.querySelectorAll("ha-icon")).toHaveLength(2);
   });
 
   it("leaves out a value that does not exist, but keeps zero", async () => {
@@ -1008,9 +1006,8 @@ describe("hoc-devices-card stacked layout", () => {
     expect(root.querySelector(".stack")?.textContent).not.toContain("—");
   });
 
-  it("leaves a column without any value out of legend and lines", async () => {
+  it("leaves a column without any value out of the lines", async () => {
     const { root } = await stacked({ columns: ["nope"] });
-    expect(root.querySelector(".stack__legend")).toBeNull();
     expect(root.querySelector(".stack__item")).toBeNull();
     expect(root.querySelectorAll(".stack__row")).toHaveLength(3);
   });
@@ -1030,12 +1027,11 @@ describe("hoc-devices-card stacked layout", () => {
     const { root } = await stacked({ columns: ["ci_state"] });
     const fixed = "mdi:check-network-outline";
     expect(iconsIn(root, ".stack__item")).toEqual([fixed, fixed, fixed]);
-    expect(iconsIn(root, ".stack__key")).toEqual([fixed]);
   });
 
   it("prefers a column's own icon for the CI column", async () => {
     const { root } = await stacked({ columns: [{ key: "ci_state", icon: "mdi:robot" }] });
-    expect(iconsIn(root, ".stack__key")).toEqual(["mdi:robot"]);
+    expect(iconsIn(root, ".stack__item")).toEqual(["mdi:robot", "mdi:robot", "mdi:robot"]);
   });
 
   it("shows the title instead of an icon for an attribute column without one", async () => {
@@ -1066,24 +1062,6 @@ describe("hoc-devices-card stacked layout", () => {
     expect(item?.querySelector(".stack__label")?.textContent?.trim()).toBe("Tag");
     expect(item?.querySelector("ha-icon, ha-state-icon, .visually-hidden")).toBeNull();
     expect(item?.querySelector(".stack__value")?.textContent?.trim()).toBe("v1.2.3");
-    expect(root.querySelector(".stack__legend")).toBeNull();
-  });
-
-  it("keeps only columns with icons and values in the legend", async () => {
-    const { root } = await stacked({
-      columns: [{ key: "stars", icon: "mdi:star", title_color: "pink" }, "nope"],
-    });
-    const keys = [...root.querySelectorAll(".stack__key")];
-    expect(keys.map((key) => key.textContent?.trim())).toEqual(["Stars"]);
-    expect(keys[0]?.getAttribute("style")).toContain("var(--pink-color)");
-  });
-
-  it("shows no legend when the filter hides every device", async () => {
-    const { root, text } = await stacked({
-      filter: [{ field: "stars", operator: ">", value: 1000 }],
-    });
-    expect(text).toContain("No device matches the filter");
-    expect(root.querySelector(".stack__legend")).toBeNull();
   });
 
   it("keeps status dot, link and cell actions", async () => {
@@ -1126,7 +1104,6 @@ describe("hoc-devices-card stacked layout", () => {
     const { root } = await mount(REPOS, { layout: "table" });
     expect(root.querySelector("table")).not.toBeNull();
     expect(root.querySelector(".stack")).toBeNull();
-    expect(root.querySelector(".stack__legend")).toBeNull();
   });
 });
 

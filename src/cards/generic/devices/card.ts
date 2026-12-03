@@ -37,17 +37,11 @@ import type { HomeAssistant } from "../../../core/types";
 import type { CardDefinition } from "../../../registry";
 import { DevicesEditor } from "./editor";
 import { nextLayout, TABLE_STATE, type LayoutState } from "./layout";
-import {
-  renderStacked,
-  renderStackedLegend,
-  stackedStyles,
-  type ColumnTitles,
-  type StackedColumn,
-} from "./stacked";
+import { renderStacked, stackedStyles, type ColumnTitles, type StackedColumn } from "./stacked";
 
 export const DEVICES_CARD_TAG = "hoc-devices-card";
 const GENERIC_COLUMN_COUNT = 4;
-/** The CI sensor's icon follows its state, which would clash in a legend; the dot shows the state. */
+/** The CI sensor's icon follows its state, which would read like a second status; the dot shows the state. */
 const CI_COLUMN_ICON = "mdi:check-network-outline";
 
 export type DevicesLayout = "auto" | "table" | "stacked";
@@ -559,20 +553,6 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
     );
   }
 
-  /** The legend's columns: a title with the icon of the first device that has a value. */
-  private legendColumns(
-    rows: Row[],
-    specs: FieldSpec[],
-    headers: StackedColumn[],
-  ): StackedColumn[] {
-    return headers.map((header, index) => {
-      const spec = specs[index];
-      const view =
-        spec && rows.find((row) => row.views.has(fieldId(spec)))?.views.get(fieldId(spec));
-      return { ...header, icon: spec && view ? this.stackedIcon(spec, view) : nothing };
-    });
-  }
-
   private nameContent(row: Row): TemplateResult {
     return html`<span class="name__content"
       >${this.config?.show_status ? colorDot(row.statusColor) : nothing}<span class="name__text"
@@ -667,7 +647,6 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
             </div>`
           : nothing
       }
-      ${this.isStacked ? renderStackedLegend(this.legendColumns(rows, specs, headers)) : nothing}
       <div class="scroll" style="max-height: ${config.max_height ?? 400}px">
         ${
           this.isStacked

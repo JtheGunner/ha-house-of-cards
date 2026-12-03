@@ -43,7 +43,7 @@ Without `devices` and `platform` the card asks you to choose one of them. With `
 
 ## Narrow screens
 
-A table with several columns does not fit on a phone. The stacked layout shows one block per device instead: the status dot and name first, then a line of icons and values that wraps. A legend above the list says which icon stands for which column. Nothing scrolls sideways.
+A table with several columns does not fit on a phone. The stacked layout shows one block per device instead: the status dot and name first, then a line of icons and values that wraps. Nothing scrolls sideways.
 
 With `layout: auto` the card stacks while the table is wider than the card, and returns to the table once there is room again. It follows the width of the card, not the type of device, so a narrow dashboard column on a desktop stacks too. `table` and `stacked` force one layout.
 
@@ -52,12 +52,12 @@ In the stacked layout:
 - Values are labelled by their sensor's icon; `column_titles` applies to the table only. Each line shows the device's own icon; `ci_state` keeps one icon, as its dot shows the state.
 - Some sensors share an icon, such as the days since the last commit and the commits this month of GitHub Pulse. Set `icon` on one of the columns to tell them apart.
 - An attribute column without `icon` shows its title in front of the value instead.
-- A value that does not exist is left out. A column no device has a value for appears in neither the legend nor the lines.
+- A value that does not exist is left out. A column no device has a value for does not appear at all.
 - Long values take a line of their own; `format` shortens a date, for example.
-- `title_color` colours the column's icon and its legend entry.
+- `title_color` colours the column's icon.
 - Sorting, status, link, colours, formats, trend arrows and tap and hold actions work as in the table.
 - `align` and `device_title` have no effect.
-- `max_height` applies to the list below the legend; as blocks are taller than table rows, fewer devices are visible at once.
+- `max_height` still applies; as blocks are taller than table rows, fewer devices are visible at once.
 
 If only the values get shorter while the card is stacked, it stays stacked until the card is as wide as the table last needed, or until the configuration changes.
 

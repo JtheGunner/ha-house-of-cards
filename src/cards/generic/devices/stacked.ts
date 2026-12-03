@@ -26,20 +26,6 @@ function iconStyle(column: StackedColumn): string | typeof nothing {
   return column.color ? `color: ${column.color}` : nothing;
 }
 
-/** Names every icon of the lines once, because a touchscreen shows no tooltips. */
-export function renderStackedLegend(columns: StackedColumn[]): TemplateResult | typeof nothing {
-  const shown = columns.filter((column) => column.icon !== nothing);
-  if (shown.length === 0) return nothing;
-  return html`<ul class="stack__legend">
-    ${shown.map(
-      (column) =>
-        html`<li class="stack__key" style=${iconStyle(column)}>
-          ${column.icon}<span>${column.title}</span>
-        </li>`,
-    )}
-  </ul>`;
-}
-
 function renderLabel(column: StackedColumn, icon: unknown): TemplateResult {
   if (icon === nothing) {
     return html`<dt class="stack__label" style=${iconStyle(column)}>${column.title}</dt>`;
@@ -76,31 +62,10 @@ export function renderStacked(rows: StackedRow[], columns: StackedColumn[]): Tem
 }
 
 export const stackedStyles = css`
-  .stack,
-  .stack__legend {
+  .stack {
     list-style: none;
     margin: 0;
     padding: 0;
-  }
-  .stack__legend,
-  .stack__values {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 12px;
-  }
-  .stack__legend {
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--divider-color);
-    font-size: ${fontSecondary};
-    color: var(--secondary-text-color);
-    --mdc-icon-size: 16px;
-  }
-  .stack__key {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-    overflow-wrap: anywhere;
   }
   .stack__row {
     padding: 6px 0;
@@ -115,6 +80,9 @@ export const stackedStyles = css`
     color: var(--secondary-text-color);
   }
   .stack__values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
     margin: 2px 0 0;
   }
   /* Keeps the hidden titles inside the scroll area; without it they lengthen the page. */
