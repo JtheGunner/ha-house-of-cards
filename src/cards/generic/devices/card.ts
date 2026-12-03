@@ -37,7 +37,13 @@ import type { HomeAssistant } from "../../../core/types";
 import type { CardDefinition } from "../../../registry";
 import { DevicesEditor } from "./editor";
 import { nextLayout, TABLE_STATE, type LayoutState } from "./layout";
-import { renderStacked, stackedStyles, type ColumnTitles, type StackedColumn } from "./stacked";
+import {
+  renderStacked,
+  renderStackedLegend,
+  stackedStyles,
+  type ColumnTitles,
+  type StackedColumn,
+} from "./stacked";
 
 export const DEVICES_CARD_TAG = "hoc-devices-card";
 const GENERIC_COLUMN_COUNT = 4;
@@ -612,18 +618,19 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
             </div>`
           : nothing
       }
+      ${this.isStacked ? renderStackedLegend(headers) : nothing}
       <div class="scroll" style="max-height: ${config.max_height ?? 400}px">
         ${
           this.isStacked
             ? renderStacked(
                 rows.map((row) => ({
                   name: this.nameContent(row),
-                  values: specs.map((spec) =>
-                    this.cellContent(row.id, row.views.get(fieldId(spec)), spec),
-                  ),
+                  values: specs.map((spec) => {
+                    const view = row.views.get(fieldId(spec));
+                    return view ? this.cellContent(row.id, view, spec) : undefined;
+                  }),
                 })),
                 headers,
-                titles,
               )
             : this.renderTable(rows, specs, headers, titles)
         }

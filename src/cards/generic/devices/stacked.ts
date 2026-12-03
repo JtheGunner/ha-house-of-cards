@@ -12,47 +12,47 @@ export interface StackedColumn {
 
 export interface StackedRow {
   name: unknown;
-  /** One entry per column, in column order. */
+  /** One entry per column, in column order; `undefined` when the device has no value. */
   values: unknown[];
 }
 
-/** Without an icon the title is the only thing that says what the value is, so it stays visible. */
-function isIconOnly(column: StackedColumn, titles: ColumnTitles): boolean {
-  return titles === "icon" && column.icon !== nothing;
+function iconStyle(column: StackedColumn): string | typeof nothing {
+  return column.color ? `color: ${column.color}` : nothing;
 }
 
-function renderLabel(column: StackedColumn, titles: ColumnTitles): TemplateResult {
-  const style = column.color ? `color: ${column.color}` : nothing;
-  const iconOnly = isIconOnly(column, titles);
-  return html`<dt class="stack__label" style=${style}>
-    ${titles === "text" ? nothing : column.icon}${
-      iconOnly ? html`<span class="visually-hidden">${column.title}</span>` : column.title
-    }
-  </dt>`;
+/** Names every icon of the lines once, because a touchscreen shows no tooltips. */
+export function renderStackedLegend(columns: StackedColumn[]): TemplateResult | typeof nothing {
+  const shown = columns.filter((column) => column.icon !== nothing);
+  if (shown.length === 0) return nothing;
+  return html`<ul class="stack__legend">
+    ${shown.map(
+      (column) =>
+        html`<li class="stack__key" style=${iconStyle(column)}>
+          ${column.icon}<span>${column.title}</span>
+        </li>`,
+    )}
+  </ul>`;
 }
 
-/** One block per device: the name, then every column's value in a wrapping grid. */
-export function renderStacked(
-  rows: StackedRow[],
-  columns: StackedColumn[],
-  titles: ColumnTitles,
-): TemplateResult {
+function renderItem(column: StackedColumn, value: unknown): TemplateResult | typeof nothing {
+  if (column.icon === nothing || value === undefined) return nothing;
+  return html`<div class="stack__item" title=${column.title}>
+    <dt class="stack__icon" style=${iconStyle(column)}>
+      ${column.icon}<span class="visually-hidden">${column.title}</span>
+    </dt>
+    <dd class="stack__value">${value}</dd>
+  </div>`;
+}
+
+/** One block per device: the name, then a wrapping line of icons and values. */
+export function renderStacked(rows: StackedRow[], columns: StackedColumn[]): TemplateResult {
   return html`<ul class="stack">
     ${rows.map(
       (row) =>
         html`<li class="stack__row">
           <div class="stack__name">${row.name}</div>
-          <dl class="stack__values stack__values--${titles}">
-            ${columns.map(
-              (column, index) =>
-                html`<div
-                  class="stack__item ${isIconOnly(column, titles) ? "stack__item--beside" : ""}"
-                  title=${column.title}
-                >
-                  ${renderLabel(column, titles)}
-                  <dd class="stack__value">${row.values[index]}</dd>
-                </div>`,
-            )}
+          <dl class="stack__values">
+            ${columns.map((column, index) => renderItem(column, row.values[index]))}
           </dl>
         </li>`,
     )}
@@ -60,13 +60,34 @@ export function renderStacked(
 }
 
 export const stackedStyles = css`
-  .stack {
+  .stack,
+  .stack__legend {
     list-style: none;
     margin: 0;
     padding: 0;
   }
+  .stack__legend,
+  .stack__values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+  .stack__legend {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--divider-color);
+    font-size: ${fontSecondary};
+    color: var(--secondary-text-color);
+    --mdc-icon-size: 16px;
+  }
+  .stack__key {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .stack__row {
-    padding: 8px 0;
+    padding: 6px 0;
   }
   .stack__row + .stack__row {
     border-top: 1px solid var(--divider-color);
@@ -78,35 +99,22 @@ export const stackedStyles = css`
     color: var(--secondary-text-color);
   }
   .stack__values {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(96px, 100%), 1fr));
-    gap: 6px 12px;
-    margin: 4px 0 0;
-  }
-  .stack__values--icon {
-    grid-template-columns: repeat(auto-fill, minmax(min(80px, 100%), 1fr));
+    margin: 2px 0 0;
   }
   /* Keeps the hidden titles inside the scroll area; without it they lengthen the page. */
   .stack__item {
     position: relative;
-    min-width: 0;
-  }
-  .stack__item--beside {
     display: flex;
     align-items: center;
-    gap: 6px;
-  }
-  .stack__label {
+    gap: 4px;
     min-width: 0;
-    overflow-wrap: anywhere;
-    font-size: ${fontSecondary};
-    color: var(--secondary-text-color);
-    --mdc-icon-size: 18px;
-  }
-  /* A long value must wrap beside the icon, not squeeze it until the two overlap. */
-  .stack__item--beside .stack__label {
-    flex: none;
     max-width: 100%;
+  }
+  .stack__icon {
+    flex: none;
+    display: flex;
+    color: var(--secondary-text-color);
+    --mdc-icon-size: 16px;
   }
   .stack__value {
     min-width: 0;

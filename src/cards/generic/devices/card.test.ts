@@ -973,39 +973,54 @@ describe("hoc-devices-card stacked layout", () => {
     expect(root.querySelectorAll(".stack__row:first-child .stack__item")).toHaveLength(4);
   });
 
-  it("labels each value with its column title", async () => {
-    const { root } = await stacked({ columns: ["stars"] });
-    expect(root.querySelector(".stack__label")?.textContent?.trim()).toBe("Stars");
-    expect(root.querySelector(".stack__value")?.textContent?.trim()).toBe("50");
-    expect(root.querySelector(".stack__label ha-icon, .stack__label ha-state-icon")).toBeNull();
-  });
-
   const starred = [{ key: "stars", icon: "mdi:star", title_color: "pink" }];
 
-  it("shows an icon with tooltip and hidden title for icon titles", async () => {
-    const { root } = await stacked({ column_titles: "icon", columns: starred });
+  it.each(["text", "icon", "icon_text"])("shows icon and value for %s titles", async (titles) => {
+    const { root } = await stacked({ column_titles: titles, columns: starred });
     const item = root.querySelector(".stack__item");
     expect(item?.getAttribute("title")).toBe("Stars");
-    expect(item?.querySelector(".stack__label ha-icon")?.getAttribute("icon")).toBe("mdi:star");
+    expect(item?.querySelector(".stack__icon ha-icon")?.getAttribute("icon")).toBe("mdi:star");
     expect(item?.querySelector(".visually-hidden")?.textContent).toBe("Stars");
-    expect(item?.querySelector(".stack__label")?.getAttribute("style")).toContain(
+    expect(item?.querySelector(".stack__icon")?.getAttribute("style")).toContain(
       "var(--pink-color)",
     );
+    expect(item?.querySelector(".stack__value")?.textContent?.trim()).toBe("50");
   });
 
-  it("shows icon and text for icon_text titles", async () => {
-    const { root } = await stacked({ column_titles: "icon_text", columns: starred });
-    const label = root.querySelector(".stack__label");
-    expect(label?.querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:star");
-    expect(label?.textContent?.trim()).toBe("Stars");
-    expect(root.querySelector(".visually-hidden")).toBeNull();
+  it("names every icon once in a legend above the scroll area", async () => {
+    const { root } = await stacked({ columns: starred });
+    const keys = [...root.querySelectorAll(".stack__key")];
+    expect(keys.map((key) => key.textContent?.trim())).toEqual(["Stars"]);
+    expect(keys[0]?.querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:star");
+    expect(root.querySelector(".stack__legend")).not.toBeNull();
+    expect(root.querySelector(".scroll .stack__legend")).toBeNull();
   });
 
-  it("falls back to the title text when a column has no value on any device", async () => {
-    const { root } = await stacked({ column_titles: "icon", columns: ["nope"] });
-    expect(root.querySelector(".stack__label")?.textContent?.trim()).toBe("Nope");
-    expect(root.querySelector(".stack__value")?.textContent?.trim()).toBe("—");
-    expect(root.querySelector(".visually-hidden")).toBeNull();
+  it("leaves out a value that does not exist, but keeps zero", async () => {
+    const repos: Repo[] = [
+      { id: "r1", name: "alpha", stars: "0" },
+      { id: "r2", name: "bravo", stars: "unavailable" },
+    ];
+    const { root } = await mount(repos, { layout: "stacked", columns: ["stars"] });
+    const rows = [...root.querySelectorAll(".stack__row")];
+    expect(rows.map((row) => row.querySelectorAll(".stack__item").length)).toEqual([1, 0]);
+    expect(rows[0]?.querySelector(".stack__value")?.textContent?.trim()).toBe("0");
+    expect(root.querySelector(".stack")?.textContent).not.toContain("—");
+  });
+
+  it("leaves a column without any value out of legend and lines", async () => {
+    const { root } = await stacked({ columns: ["nope"] });
+    expect(root.querySelector(".stack__legend")).toBeNull();
+    expect(root.querySelector(".stack__item")).toBeNull();
+    expect(root.querySelectorAll(".stack__row")).toHaveLength(3);
+  });
+
+  it("shows no legend when the filter hides every device", async () => {
+    const { root, text } = await stacked({
+      filter: [{ field: "stars", operator: ">", value: 1000 }],
+    });
+    expect(text).toContain("No device matches the filter");
+    expect(root.querySelector(".stack__legend")).toBeNull();
   });
 
   it("keeps status dot, link and cell actions", async () => {
@@ -1025,18 +1040,6 @@ describe("hoc-devices-card stacked layout", () => {
     const received = collect(root, "hass-more-info");
     (root.querySelector(".stack__name .action") as HTMLElement).click();
     expect(received).toHaveLength(1);
-  });
-
-  it("puts the icon beside the value only where the label is an icon alone", async () => {
-    const { root } = await stacked({
-      column_titles: "icon",
-      columns: [{ key: "stars", icon: "mdi:star" }, "nope"],
-    });
-    const items = [...root.querySelectorAll(".stack__row:first-child .stack__item")];
-    expect(items.map((item) => item.classList.contains("stack__item--beside"))).toEqual([
-      true,
-      false,
-    ]);
   });
 
   it("runs the hold actions of a name and a cell without tapping", async () => {
@@ -1060,6 +1063,7 @@ describe("hoc-devices-card stacked layout", () => {
     const { root } = await mount(REPOS, { layout: "table" });
     expect(root.querySelector("table")).not.toBeNull();
     expect(root.querySelector(".stack")).toBeNull();
+    expect(root.querySelector(".stack__legend")).toBeNull();
   });
 });
 

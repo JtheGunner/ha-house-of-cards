@@ -2685,39 +2685,64 @@ function Rn(e, t) {
 	};
 }
 // src/cards/generic/devices/stacked.ts
-function zn(e, t) {
-	return t === "icon" && e.icon !== D;
+function zn(e) {
+	return e.color ? `color: ${e.color}` : D;
 }
-function Bn(e, t) {
-	let n = e.color ? `color: ${e.color}` : D, r = zn(e, t);
-	return T`<dt class="stack__label" style=${n}>
-    ${t === "text" ? D : e.icon}${r ? T`<span class="visually-hidden">${e.title}</span>` : e.title}
-  </dt>`;
+function Bn(e) {
+	let t = e.filter((e) => e.icon !== D);
+	return t.length === 0 ? D : T`<ul class="stack__legend">
+    ${t.map((e) => T`<li class="stack__key" style=${zn(e)}>
+          ${e.icon}<span>${e.title}</span>
+        </li>`)}
+  </ul>`;
 }
-function Vn(e, t, n) {
+function Vn(e, t) {
+	return e.icon === D || t === void 0 ? D : T`<div class="stack__item" title=${e.title}>
+    <dt class="stack__icon" style=${zn(e)}>
+      ${e.icon}<span class="visually-hidden">${e.title}</span>
+    </dt>
+    <dd class="stack__value">${t}</dd>
+  </div>`;
+}
+function Hn(e, t) {
 	return T`<ul class="stack">
     ${e.map((e) => T`<li class="stack__row">
           <div class="stack__name">${e.name}</div>
-          <dl class="stack__values stack__values--${n}">
-            ${t.map((t, r) => T`<div
-                  class="stack__item ${zn(t, n) ? "stack__item--beside" : ""}"
-                  title=${t.title}
-                >
-                  ${Bn(t, n)}
-                  <dd class="stack__value">${e.values[r]}</dd>
-                </div>`)}
+          <dl class="stack__values">
+            ${t.map((t, n) => Vn(t, e.values[n]))}
           </dl>
         </li>`)}
   </ul>`;
 }
-var Hn = o`
-  .stack {
+var Un = o`
+  .stack,
+  .stack__legend {
     list-style: none;
     margin: 0;
     padding: 0;
   }
+  .stack__legend,
+  .stack__values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+  .stack__legend {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--divider-color);
+    font-size: ${j};
+    color: var(--secondary-text-color);
+    --mdc-icon-size: 16px;
+  }
+  .stack__key {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .stack__row {
-    padding: 8px 0;
+    padding: 6px 0;
   }
   .stack__row + .stack__row {
     border-top: 1px solid var(--divider-color);
@@ -2729,35 +2754,22 @@ var Hn = o`
     color: var(--secondary-text-color);
   }
   .stack__values {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(96px, 100%), 1fr));
-    gap: 6px 12px;
-    margin: 4px 0 0;
-  }
-  .stack__values--icon {
-    grid-template-columns: repeat(auto-fill, minmax(min(80px, 100%), 1fr));
+    margin: 2px 0 0;
   }
   /* Keeps the hidden titles inside the scroll area; without it they lengthen the page. */
   .stack__item {
     position: relative;
-    min-width: 0;
-  }
-  .stack__item--beside {
     display: flex;
     align-items: center;
-    gap: 6px;
-  }
-  .stack__label {
+    gap: 4px;
     min-width: 0;
-    overflow-wrap: anywhere;
-    font-size: ${j};
-    color: var(--secondary-text-color);
-    --mdc-icon-size: 18px;
-  }
-  /* A long value must wrap beside the icon, not squeeze it until the two overlap. */
-  .stack__item--beside .stack__label {
-    flex: none;
     max-width: 100%;
+  }
+  .stack__icon {
+    flex: none;
+    display: flex;
+    color: var(--secondary-text-color);
+    --mdc-icon-size: 16px;
   }
   .stack__value {
     min-width: 0;
@@ -2780,34 +2792,34 @@ var Hn = o`
     clip-path: inset(50%);
     white-space: nowrap;
   }
-`, Un = "hoc-devices-card", Wn = 4, Gn = {
+`, Wn = "hoc-devices-card", Gn = 4, Kn = {
 	deviceId: "",
 	deviceName: ""
 };
-function Kn(e) {
+function qn(e) {
 	return e.tap_action ?? { action: "more-info" };
 }
-function qn(e, t) {
+function Jn(e, t) {
 	return {
 		entityId: Mn(e, t.entities, t.defaultKey),
 		deviceId: t.deviceId,
 		deviceName: t.deviceName
 	};
 }
-function Jn(e) {
+function Yn(e) {
 	return e.devices?.length || !e.platform || !Array.isArray(e.filter) ? [] : e.filter.filter((e) => typeof e?.field == "string");
 }
-function Yn(e, t) {
+function Xn(e, t) {
 	if (e.align) return e.align;
 	if (e.format?.type === "text" || e.key === "ci_state" && !e.attribute) return "left";
 	let n = t.flatMap((t) => t.views.get(B(e)) ?? []);
 	return n.length > 0 && n.every((e) => typeof e.raw == "number") ? "right" : "left";
 }
-function Xn(e, t) {
+function Zn(e, t) {
 	return t === "name" ? e.name : e.views.get(t)?.raw ?? null;
 }
-function Zn(e, t, n, r) {
-	let i = Xn(e, n), a = Xn(t, n);
+function Qn(e, t, n, r) {
+	let i = Zn(e, n), a = Zn(t, n);
 	if (i === null && a === null) return e.name.localeCompare(t.name);
 	if (i === null) return 1;
 	if (a === null) return -1;
@@ -2815,9 +2827,9 @@ function Zn(e, t, n, r) {
 	return o = typeof i == "number" && typeof a == "number" ? i - a : typeof i == "number" ? -1 : typeof a == "number" ? 1 : i.localeCompare(a), o === 0 ? e.name.localeCompare(t.name) : o * r;
 }
 // src/registry.ts
-var Qn = [
+var $n = [
 	{
-		tag: Un,
+		tag: Wn,
 		ctor: class extends F {
 			constructor(...e) {
 				super(...e), this.layoutState = Ln, this.targets = /* @__PURE__ */ new Map(), this.trackers = /* @__PURE__ */ new Map(), this.cellTrackers = /* @__PURE__ */ new Map(), this.cellSpecs = /* @__PURE__ */ new Map();
@@ -2826,7 +2838,7 @@ var Qn = [
 				this.styles = [
 					...F.styles,
 					ft,
-					Hn,
+					Un,
 					o`
       ha-card {
         overflow: hidden;
@@ -2930,7 +2942,7 @@ var Qn = [
 				};
 			}
 			static getConfigElement() {
-				return document.createElement(`${Un}-editor`);
+				return document.createElement(`${Wn}-editor`);
 			}
 			static getStubConfig(e) {
 				let t = Object.keys(Z).find((t) => Object.values(e.entities).some((e) => e.platform === t && e.device_id)) ?? Dn(e)[0]?.value;
@@ -2966,7 +2978,7 @@ var Qn = [
 			}
 			run(e, t) {
 				let n = this.targets.get(e);
-				n && Pn(this, t, qn(t, n));
+				n && Pn(this, t, Jn(t, n));
 			}
 			tracker(e) {
 				let t = this.trackers.get(e);
@@ -2974,7 +2986,7 @@ var Qn = [
 			}
 			cellContext(e, t, n) {
 				let r = this.targets.get(e);
-				return r ? qn(n, {
+				return r ? Jn(n, {
 					...r,
 					defaultKey: t.key
 				}) : void 0;
@@ -2990,7 +3002,7 @@ var Qn = [
 						let i = t(r), a = this.cellContext(e, r, i);
 						a && Pn(this, i, a);
 					};
-					r = new Fn(() => t(Kn), () => t((e) => e.hold_action)), this.cellTrackers.set(n, r);
+					r = new Fn(() => t(qn), () => t((e) => e.hold_action)), this.cellTrackers.set(n, r);
 				}
 				return r;
 			}
@@ -3019,7 +3031,7 @@ var Qn = [
 				}, e.tapActive, t);
 			}
 			wrapCell(e, t, n) {
-				let r = Kn(t), i = $(r, this.cellContext(e, t, r) ?? Gn), a = $(t.hold_action, this.cellContext(e, t, t.hold_action) ?? Gn);
+				let r = qn(t), i = $(r, this.cellContext(e, t, r) ?? Kn), a = $(t.hold_action, this.cellContext(e, t, t.hold_action) ?? Kn);
 				return !i && !a ? n : this.gesture(this.cellTracker(e, t), {
 					tap: a ? "cell-action cell-action--holdable" : "cell-action",
 					hold: "cell-action cell-action--holdable cell-action--hold"
@@ -3028,7 +3040,7 @@ var Qn = [
 			rows(e) {
 				let { hass: t, config: n } = this;
 				if (!t || !n) return [];
-				let r = Jn(n);
+				let r = Yn(n);
 				return Q(t, n.devices, n.platform).map((e) => {
 					let n = Cn(t, e.id);
 					return {
@@ -3042,7 +3054,7 @@ var Qn = [
 						defaultKey: e[0]?.key,
 						deviceId: r.id,
 						deviceName: r.name
-					}, l = $(n.tap_action, qn(n.tap_action, c)), u = $(n.hold_action, qn(n.hold_action, c));
+					}, l = $(n.tap_action, Jn(n.tap_action, c)), u = $(n.hold_action, Jn(n.hold_action, c));
 					return this.targets.set(r.id, c), {
 						id: r.id,
 						url: l ? void 0 : fn(n.link, void 0, t.devices[r.id], a),
@@ -3059,7 +3071,7 @@ var Qn = [
 				if (!e || !t) return [];
 				if (t.columns?.length) return t.columns.map(z);
 				let n = Q(e, t.devices, t.platform)[0], r = (t.platform ? Z[t.platform] : void 0) ?? (n ? Cn(e, n.id) : void 0);
-				return r ? r.columns.map(z) : n ? Object.keys(X(e, n.id)).slice(0, Wn).map((e) => ({ key: e })) : [];
+				return r ? r.columns.map(z) : n ? Object.keys(X(e, n.id)).slice(0, Gn).map((e) => ({ key: e })) : [];
 			}
 			cellContent(e, t, n) {
 				if (!t) return "—";
@@ -3081,7 +3093,7 @@ var Qn = [
 			renderTable(e, t, n, r) {
 				let { hass: i, config: a } = this;
 				if (!i || !a) return T``;
-				let o = t.map((t) => Yn(t, e));
+				let o = t.map((t) => Xn(t, e));
 				return T`<table>
       <thead>
         <tr>
@@ -3107,7 +3119,7 @@ var Qn = [
 			renderContent() {
 				let { hass: e, config: t } = this;
 				if (!e || !t) return T``;
-				let n = this.columnSpecs(), r = t.sort_by ?? "name", i = t.sort_order === "desc" ? -1 : 1, a = this.rows(n).sort((e, t) => Zn(e, t, r, i));
+				let n = this.columnSpecs(), r = t.sort_by ?? "name", i = t.sort_order === "desc" ? -1 : 1, a = this.rows(n).sort((e, t) => Qn(e, t, r, i));
 				if (a.length === 0) return Q(e, t.devices, t.platform).length > 0 ? this.renderMessage("no_matching_devices") : this.renderMessage(t.devices?.length || t.platform ? "no_devices" : "choose_devices");
 				let o = t.column_titles ?? "text", s = n.map((t) => {
 					let n = B(t), r = a.map((e) => e.views.get(n)).find((e) => e !== void 0);
@@ -3124,16 +3136,20 @@ var Qn = [
       ${c ? T`<div class="header">
               <div class="title"><span class="name">${c}</span></div>
             </div>` : D}
+      ${this.isStacked ? Bn(s) : D}
       <div class="scroll" style="max-height: ${t.max_height ?? 400}px">
-        ${this.isStacked ? Vn(a.map((e) => ({
+        ${this.isStacked ? Hn(a.map((e) => ({
 					name: this.nameContent(e),
-					values: n.map((t) => this.cellContent(e.id, e.views.get(B(t)), t))
-				})), s, o) : this.renderTable(a, n, s, o)}
+					values: n.map((t) => {
+						let n = e.views.get(B(t));
+						return n ? this.cellContent(e.id, n, t) : void 0;
+					})
+				})), s) : this.renderTable(a, n, s, o)}
       </div>
     </ha-card>`;
 			}
 		},
-		editorTag: `${Un}-editor`,
+		editorTag: `${Wn}-editor`,
 		editorCtor: In,
 		name: "Devices",
 		description: "Several devices as a sortable table with selectable columns. GitHub Pulse and YouTrack come with defaults."
@@ -3141,12 +3157,12 @@ var Qn = [
 	cn,
 	An
 ];
-function $n(e, t) {
+function er(e, t) {
 	customElements.get(e) || customElements.define(e, t);
 }
-function er(e = Qn) {
+function tr(e = $n) {
 	window.customCards ??= [];
-	for (let t of e) $n(t.tag, t.ctor), t.editorTag && t.editorCtor && $n(t.editorTag, t.editorCtor), window.customCards.some((e) => e.type === t.tag) || window.customCards.push({
+	for (let t of e) er(t.tag, t.ctor), t.editorTag && t.editorCtor && er(t.editorTag, t.editorCtor), window.customCards.some((e) => e.type === t.tag) || window.customCards.push({
 		type: t.tag,
 		name: t.name,
 		description: t.description,
@@ -3154,5 +3170,5 @@ function er(e = Qn) {
 	});
 }
 // src/index.ts
-er();
-export { er as registerCards };
+tr();
+export { tr as registerCards };
