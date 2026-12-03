@@ -2668,7 +2668,7 @@ var Ln = o`
     margin: 4px 0 0;
   }
   .stack__values--icon {
-    grid-template-columns: repeat(auto-fill, minmax(min(64px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(80px, 100%), 1fr));
   }
   .stack__item {
     min-width: 0;
@@ -2694,6 +2694,14 @@ var Ln = o`
     min-width: 0;
     margin: 0;
     overflow-wrap: anywhere;
+  }
+  /* The unit and the trend move to the next line before a number is broken apart. */
+  .stack__value .cell {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .stack__value .trend {
+    white-space: nowrap;
   }
   .visually-hidden {
     position: absolute;
