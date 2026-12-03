@@ -2775,7 +2775,10 @@ var Un = o`
     clip-path: inset(50%);
     white-space: nowrap;
   }
-`, Wn = "hoc-devices-card", Gn = 4, Kn = "mdi:check-network-outline", qn = {
+`, Wn = "hoc-devices-card", Gn = 4, Kn = {
+	ci_state: "mdi:check-network-outline",
+	days_since_last_commit: "mdi:calendar-clock"
+}, qn = {
 	deviceId: "",
 	deviceName: ""
 };
@@ -3069,10 +3072,10 @@ var er = [
 			stackedIcon(e, t) {
 				let { hass: n } = this;
 				if (!n || t.attribute && !e.icon) return E;
-				let r = e.key === "ci_state" && !e.attribute ? Kn : void 0, i = e.icon ?? r;
-				return ln(n, i ? {
+				let r = e.icon ?? (e.attribute ? void 0 : Kn[e.key]);
+				return ln(n, r ? {
 					...t,
-					icon: i
+					icon: r
 				} : t);
 			}
 			renderStackedList(e, t, n) {

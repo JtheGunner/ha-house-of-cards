@@ -31,7 +31,7 @@ One block per device, separated by the existing divider:
 - First line: status dot and name, with the same link, tap and hold behaviour as in the table.
 - Below: one wrapping line of items, each an icon followed by its value, in column order.
 - No legend: the user tried one on a phone and removed it, as it took too much room.
-- Each item shows the icon of its own device's sensor; `ci_state` has one fixed icon, and an attribute column without `icon` shows its title instead.
+- Each item shows the icon of its own device's sensor; `ci_state` and `days_since_last_commit` have fixed icons, and an attribute column without `icon` shows its title instead.
 - Items show the icon, whatever `column_titles` says; that option applies to the table only. A column no device has a value for does not appear.
 - A value that does not exist is left out of the line.
 - Each item carries the column title as tooltip and accessible name.

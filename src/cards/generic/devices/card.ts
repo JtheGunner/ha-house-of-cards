@@ -41,8 +41,15 @@ import { renderStacked, stackedStyles, type ColumnTitles, type StackedColumn } f
 
 export const DEVICES_CARD_TAG = "hoc-devices-card";
 const GENERIC_COLUMN_COUNT = 4;
-/** The CI sensor's icon follows its state, which would read like a second status; the dot shows the state. */
-const CI_COLUMN_ICON = "mdi:check-network-outline";
+/**
+ * Icons the stacked layout uses instead of the sensor's own, as the icon is all that names a column
+ * there. The CI icon follows the state and would read like a second status next to the dot; GitHub
+ * Pulse gives the days since the last commit the same icon as the commits.
+ */
+const STACKED_ICONS: Record<string, string> = {
+  ci_state: "mdi:check-network-outline",
+  days_since_last_commit: "mdi:calendar-clock",
+};
 
 export type DevicesLayout = "auto" | "table" | "stacked";
 
@@ -527,8 +534,7 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
   private stackedIcon(spec: FieldSpec, view: FieldView): unknown {
     const { hass } = this;
     if (!hass || (view.attribute && !spec.icon)) return nothing;
-    const fixed = spec.key === "ci_state" && !spec.attribute ? CI_COLUMN_ICON : undefined;
-    const icon = spec.icon ?? fixed;
+    const icon = spec.icon ?? (spec.attribute ? undefined : STACKED_ICONS[spec.key]);
     return fieldIcon(hass, icon ? { ...view, icon } : view);
   }
 

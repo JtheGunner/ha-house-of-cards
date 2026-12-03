@@ -1029,6 +1029,32 @@ describe("hoc-devices-card stacked layout", () => {
     expect(iconsIn(root, ".stack__item")).toEqual([fixed, fixed, fixed]);
   });
 
+  it("tells the days since the last commit from the commits by their icon", async () => {
+    const hass = fixtureHass({
+      devices: [{ id: "r1", name: "alpha" }],
+      entities: ["days_since_last_commit", "commits_this_month"].map((translationKey) => ({
+        platform: P,
+        deviceId: "r1",
+        translationKey,
+        state: "3",
+      })),
+    });
+    const card = document.createElement("hoc-devices-card") as DevicesCard;
+    card.setConfig({
+      type: "custom:hoc-devices-card",
+      platform: P,
+      layout: "stacked",
+      columns: ["days_since_last_commit", "commits_this_month"],
+    } as never);
+    card.hass = hass;
+    document.body.append(card);
+    await card.updateComplete;
+    const items = [...(card.shadowRoot as ShadowRoot).querySelectorAll(".stack__item")];
+    expect(items[0]?.querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:calendar-clock");
+    // The other column keeps the sensor's own icon.
+    expect(items[1]?.querySelector("ha-state-icon")).not.toBeNull();
+  });
+
   it("prefers a column's own icon for the CI column", async () => {
     const { root } = await stacked({ columns: [{ key: "ci_state", icon: "mdi:robot" }] });
     expect(iconsIn(root, ".stack__item")).toEqual(["mdi:robot", "mdi:robot", "mdi:robot"]);

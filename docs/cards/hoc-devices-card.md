@@ -49,8 +49,8 @@ With `layout: auto` the card stacks while the table is wider than the card, and 
 
 In the stacked layout:
 
-- Values are labelled by their sensor's icon; `column_titles` applies to the table only. Each line shows the device's own icon; `ci_state` keeps one icon, as its dot shows the state.
-- Some sensors share an icon, such as the days since the last commit and the commits this month of GitHub Pulse. Set `icon` on one of the columns to tell them apart.
+- Values are labelled by their sensor's icon; `column_titles` applies to the table only. Each line shows the device's own icon. `ci_state` keeps one icon, as its dot shows the state, and `days_since_last_commit` gets a calendar icon, so that it differs from the commits.
+- Where two columns still share an icon, set `icon` on one of them to tell them apart.
 - An attribute column without `icon` shows its title in front of the value instead.
 - A value that does not exist is left out. A column no device has a value for does not appear at all.
 - Long values take a line of their own; `format` shortens a date, for example.
