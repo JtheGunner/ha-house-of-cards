@@ -1015,6 +1015,69 @@ describe("hoc-devices-card stacked layout", () => {
     expect(root.querySelectorAll(".stack__row")).toHaveLength(3);
   });
 
+  it("gives each line the icon of its own device, never of another", async () => {
+    const { root } = await stacked({ columns: ["commits_this_month"] });
+    const states = [...root.querySelectorAll(".stack__item ha-state-icon")].map(
+      (icon) => (icon as HTMLElement & { stateObj: { state: string } }).stateObj.state,
+    );
+    expect(states).toEqual(["2", "10", "30"]);
+  });
+
+  const iconsIn = (root: ShadowRoot, selector: string) =>
+    [...root.querySelectorAll(`${selector} ha-icon`)].map((icon) => icon.getAttribute("icon"));
+
+  it("shows one fixed icon for the CI column, whatever the state", async () => {
+    const { root } = await stacked({ columns: ["ci_state"] });
+    const fixed = "mdi:check-network-outline";
+    expect(iconsIn(root, ".stack__item")).toEqual([fixed, fixed, fixed]);
+    expect(iconsIn(root, ".stack__key")).toEqual([fixed]);
+  });
+
+  it("prefers a column's own icon for the CI column", async () => {
+    const { root } = await stacked({ columns: [{ key: "ci_state", icon: "mdi:robot" }] });
+    expect(iconsIn(root, ".stack__key")).toEqual(["mdi:robot"]);
+  });
+
+  it("shows the title instead of an icon for an attribute column without one", async () => {
+    const hass = fixtureHass({
+      devices: [{ id: "r1", name: "alpha" }],
+      entities: [
+        {
+          platform: P,
+          deviceId: "r1",
+          translationKey: "latest_release",
+          state: "v1",
+          attributes: { tag: "v1.2.3" },
+        },
+      ],
+    });
+    const card = document.createElement("hoc-devices-card") as DevicesCard;
+    card.setConfig({
+      type: "custom:hoc-devices-card",
+      platform: P,
+      layout: "stacked",
+      columns: [{ key: "latest_release:tag", name: "Tag" }],
+    } as never);
+    card.hass = hass;
+    document.body.append(card);
+    await card.updateComplete;
+    const root = card.shadowRoot as ShadowRoot;
+    const item = root.querySelector(".stack__item");
+    expect(item?.querySelector(".stack__label")?.textContent?.trim()).toBe("Tag");
+    expect(item?.querySelector("ha-icon, ha-state-icon, .visually-hidden")).toBeNull();
+    expect(item?.querySelector(".stack__value")?.textContent?.trim()).toBe("v1.2.3");
+    expect(root.querySelector(".stack__legend")).toBeNull();
+  });
+
+  it("keeps only columns with icons and values in the legend", async () => {
+    const { root } = await stacked({
+      columns: [{ key: "stars", icon: "mdi:star", title_color: "pink" }, "nope"],
+    });
+    const keys = [...root.querySelectorAll(".stack__key")];
+    expect(keys.map((key) => key.textContent?.trim())).toEqual(["Stars"]);
+    expect(keys[0]?.getAttribute("style")).toContain("var(--pink-color)");
+  });
+
   it("shows no legend when the filter hides every device", async () => {
     const { root, text } = await stacked({
       filter: [{ field: "stars", operator: ">", value: 1000 }],

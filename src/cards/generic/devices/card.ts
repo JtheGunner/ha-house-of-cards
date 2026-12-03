@@ -47,6 +47,8 @@ import {
 
 export const DEVICES_CARD_TAG = "hoc-devices-card";
 const GENERIC_COLUMN_COUNT = 4;
+/** The CI sensor's icon follows its state, which would clash in a legend; the dot shows the state. */
+const CI_COLUMN_ICON = "mdi:check-network-outline";
 
 export type DevicesLayout = "auto" | "table" | "stacked";
 
@@ -524,6 +526,53 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
     return this.wrapCell(deviceId, spec, content);
   }
 
+  /**
+   * The icon of one value in the stacked layout, taken from the device's own sensor. `nothing` for
+   * an attribute without an `icon`, because every attribute would get the same one.
+   */
+  private stackedIcon(spec: FieldSpec, view: FieldView): unknown {
+    const { hass } = this;
+    if (!hass || (view.attribute && !spec.icon)) return nothing;
+    const fixed = spec.key === "ci_state" && !spec.attribute ? CI_COLUMN_ICON : undefined;
+    const icon = spec.icon ?? fixed;
+    return fieldIcon(hass, icon ? { ...view, icon } : view);
+  }
+
+  private renderStackedList(
+    rows: Row[],
+    specs: FieldSpec[],
+    headers: StackedColumn[],
+  ): TemplateResult {
+    return renderStacked(
+      rows.map((row) => ({
+        name: this.nameContent(row),
+        values: specs.map((spec) => {
+          const view = row.views.get(fieldId(spec));
+          if (!view) return undefined;
+          return {
+            content: this.cellContent(row.id, view, spec),
+            icon: this.stackedIcon(spec, view),
+          };
+        }),
+      })),
+      headers,
+    );
+  }
+
+  /** The legend's columns: a title with the icon of the first device that has a value. */
+  private legendColumns(
+    rows: Row[],
+    specs: FieldSpec[],
+    headers: StackedColumn[],
+  ): StackedColumn[] {
+    return headers.map((header, index) => {
+      const spec = specs[index];
+      const view =
+        spec && rows.find((row) => row.views.has(fieldId(spec)))?.views.get(fieldId(spec));
+      return { ...header, icon: spec && view ? this.stackedIcon(spec, view) : nothing };
+    });
+  }
+
   private nameContent(row: Row): TemplateResult {
     return html`<span class="name__content"
       >${this.config?.show_status ? colorDot(row.statusColor) : nothing}<span class="name__text"
@@ -618,20 +667,11 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
             </div>`
           : nothing
       }
-      ${this.isStacked ? renderStackedLegend(headers) : nothing}
+      ${this.isStacked ? renderStackedLegend(this.legendColumns(rows, specs, headers)) : nothing}
       <div class="scroll" style="max-height: ${config.max_height ?? 400}px">
         ${
           this.isStacked
-            ? renderStacked(
-                rows.map((row) => ({
-                  name: this.nameContent(row),
-                  values: specs.map((spec) => {
-                    const view = row.views.get(fieldId(spec));
-                    return view ? this.cellContent(row.id, view, spec) : undefined;
-                  }),
-                })),
-                headers,
-              )
+            ? this.renderStackedList(rows, specs, headers)
             : this.renderTable(rows, specs, headers, titles)
         }
       </div>

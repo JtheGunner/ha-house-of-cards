@@ -10,10 +10,16 @@ export interface StackedColumn {
   color: string | undefined;
 }
 
+export interface StackedValue {
+  content: unknown;
+  /** The icon of this device's own sensor; `nothing` shows the column title instead. */
+  icon: unknown;
+}
+
 export interface StackedRow {
   name: unknown;
   /** One entry per column, in column order; `undefined` when the device has no value. */
-  values: unknown[];
+  values: (StackedValue | undefined)[];
 }
 
 function iconStyle(column: StackedColumn): string | typeof nothing {
@@ -34,13 +40,23 @@ export function renderStackedLegend(columns: StackedColumn[]): TemplateResult | 
   </ul>`;
 }
 
-function renderItem(column: StackedColumn, value: unknown): TemplateResult | typeof nothing {
-  if (column.icon === nothing || value === undefined) return nothing;
+function renderLabel(column: StackedColumn, icon: unknown): TemplateResult {
+  if (icon === nothing) {
+    return html`<dt class="stack__label" style=${iconStyle(column)}>${column.title}</dt>`;
+  }
+  return html`<dt class="stack__icon" style=${iconStyle(column)}>
+    ${icon}<span class="visually-hidden">${column.title}</span>
+  </dt>`;
+}
+
+function renderItem(
+  column: StackedColumn,
+  value: StackedValue | undefined,
+): TemplateResult | typeof nothing {
+  if (!value) return nothing;
   return html`<div class="stack__item" title=${column.title}>
-    <dt class="stack__icon" style=${iconStyle(column)}>
-      ${column.icon}<span class="visually-hidden">${column.title}</span>
-    </dt>
-    <dd class="stack__value">${value}</dd>
+    ${renderLabel(column, value.icon)}
+    <dd class="stack__value">${value.content}</dd>
   </div>`;
 }
 
@@ -115,6 +131,12 @@ export const stackedStyles = css`
     display: flex;
     color: var(--secondary-text-color);
     --mdc-icon-size: 16px;
+  }
+  .stack__label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: ${fontSecondary};
+    color: var(--secondary-text-color);
   }
   .stack__value {
     min-width: 0;

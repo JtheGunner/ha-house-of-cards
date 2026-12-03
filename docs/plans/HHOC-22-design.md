@@ -31,13 +31,14 @@ One block per device, separated by the existing divider:
 - First line: status dot and name, with the same link, tap and hold behaviour as in the table.
 - Below: one wrapping line of items, each an icon followed by its value, in column order.
 - A legend once above the list names every icon (icon and column title), because a tooltip is not reachable on a touchscreen.
-- Items always show the icon, whatever `column_titles` says; that option applies to the table only. A column no device has a value for appears in neither the legend nor the lines.
+- Each item shows the icon of its own device's sensor; `ci_state` has one fixed icon, and an attribute column without `icon` shows its title instead.
+- Items show the icon, whatever `column_titles` says; that option applies to the table only. A column no device has a value for appears in neither the legend nor the lines.
 - A value that does not exist is left out of the line.
 - Each item carries the column title as tooltip and accessible name.
 - `title_color`, `color`, formats, trend arrows, units and cell actions apply as in the table. `align` has no effect.
 - The name column title (`device_title`) is not shown.
 - Long names and values wrap, so a block never overflows.
-- Sorting and `max_height` work as in the table.
+- Sorting works as in the table. `max_height` limits the list; the legend stays above it.
 
 ### Stacked layout: variants
 
