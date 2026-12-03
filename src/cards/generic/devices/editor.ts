@@ -4,6 +4,7 @@ import {
   choiceSelector,
   fieldsSelectorFromOptions,
   HocBaseEditor,
+  layoutSelector,
   linkSelector,
   linkSources,
   statusSelector,
@@ -27,6 +28,7 @@ export class DevicesEditor extends HocBaseEditor<DevicesConfig> {
   ];
   protected override labelNames = { name: "title" };
   protected override noneNames = ["platform"];
+  protected override defaultChoices = { layout: "auto" };
 
   /** The same device twice would tie two entries together, so duplicates are dropped. */
   protected override valueChanged(event: CustomEvent<{ value: DevicesConfig }>): void {
@@ -100,6 +102,7 @@ export class DevicesEditor extends HocBaseEditor<DevicesConfig> {
       actionSelector(hass, "hold_action", config?.hold_action),
       { name: "show_status", selector: { boolean: {} } },
       ...(config?.show_status ? [statusSelector(hass, options)] : []),
+      layoutSelector(hass, ["auto", "table", "stacked"]),
       { name: "max_height", selector: { number: { min: 100, max: 2000, mode: "box" } } },
     ];
   }

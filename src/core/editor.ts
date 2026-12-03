@@ -431,6 +431,8 @@ export abstract class HocBaseEditor<C extends BaseConfig> extends LitElement {
 
   /** Names of dropdowns with a `none` entry that is stored as no value. */
   protected noneNames: string[] = [];
+  /** Dropdowns that show a value while the option is unset; choosing that value stores nothing. */
+  protected defaultChoices: Record<string, string> = {};
   /** Options shown side by side: the second sits right of the first when both are present. */
   protected pairs: [string, string][] = [];
   /** Switches that are on while the option is unset, so the form shows what the card does. */
@@ -478,6 +480,7 @@ export abstract class HocBaseEditor<C extends BaseConfig> extends LitElement {
       data[name] = typeof action?.action === "string" ? action.action : "none";
     }
     for (const name of this.noneNames) data[name] ??= "none";
+    for (const [name, value] of Object.entries(this.defaultChoices)) data[name] ??= value;
     for (const name of this.onByDefaultNames) data[name] ??= true;
     return data;
   }
@@ -514,6 +517,9 @@ export abstract class HocBaseEditor<C extends BaseConfig> extends LitElement {
       if (config[name] === "none" || config[name] === false) delete config[name];
     }
     for (const name of this.noneNames) if (config[name] === "none") delete config[name];
+    for (const [name, value] of Object.entries(this.defaultChoices)) {
+      if (config[name] === value) delete config[name];
+    }
     for (const name of this.actionNames) {
       const chosen = config[name];
       if (typeof chosen !== "string") continue;
