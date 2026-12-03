@@ -29,12 +29,27 @@ A was chosen because it keeps every value visible for any column count and leave
 One block per device, separated by the existing divider:
 
 - First line: status dot and name, with the same link, tap and hold behaviour as in the table.
-- Below: one item per column in a wrapping grid with equal column widths, so values line up across devices.
-- Each item follows `column_titles`: `text` puts a small title above the value, `icon` puts the icon beside the value, `icon_text` shows icon and title above the value. Icon-only items carry the title as tooltip and accessible name.
-- `title_color`, `color`, formats, trend arrows, units and cell actions apply as in the table. A missing value is shown as `—`. `align` has no effect.
+- Below: one wrapping line of items, each an icon followed by its value, in column order.
+- A legend once above the list names every icon (icon and column title), because a tooltip is not reachable on a touchscreen.
+- Items always show the icon, whatever `column_titles` says; that option applies to the table only. A column without an icon shows its title before the value, in the item and in the legend.
+- A value that does not exist is left out of the line.
+- Each item carries the column title as tooltip and accessible name.
+- `title_color`, `color`, formats, trend arrows, units and cell actions apply as in the table. `align` has no effect.
 - The name column title (`device_title`) is not shown.
 - Long names and values wrap, so a block never overflows.
 - Sorting and `max_height` work as in the table.
+
+### Stacked layout: variants
+
+The first version showed a grid of labelled values. On a real phone, with two cards in a horizontal stack, each card was half the screen wide, the grid had one column and a device took about half a screen.
+
+| Variant                             | Trade-off                                                                    |
+| ----------------------------------- | ---------------------------------------------------------------------------- |
+| Compact list, tap to expand         | Best overview; hides values behind a tap                                     |
+| Line of icons and values (chosen)   | Everything stays visible in two or three lines; the icons have to be learned |
+| One column at a time, chosen on top | Best for comparing; never shows all values of a device together              |
+
+Chosen by the user. The legend answers the learning cost.
 
 ### Choosing the layout
 
@@ -52,11 +67,11 @@ Limit: if only the values get shorter while the card is stacked, it stays stacke
 
 ## Testing
 
-- Unit tests: stacked rendering for the three `column_titles` modes, forced `table` and `stacked`, automatic switching in both directions with stubbed widths, actions in the stacked layout, editor option.
+- Unit tests: stacked rendering (icons for every `column_titles` value, legend, columns without an icon, missing values), forced `table` and `stacked`, automatic switching in both directions with stubbed widths, actions in the stacked layout, editor option.
 - Existing table tests pass unchanged.
-- Visual check at 360 px and at desktop width.
+- Visual check at 360 px, at half that width (two cards side by side) and at desktop width.
 - Card documentation and changelog updated.
 
 ## Left to the implementer
 
-Exact spacing, minimum item widths, and how the code is split between `card.ts` and new files (`card.ts` is already over 500 lines).
+Exact spacing and how the code is split between `card.ts` and new files (`card.ts` is already over 500 lines).
