@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-04
+
 ### Added
 
 - `hoc-devices-card`: a stacked layout for narrow cards, so phones need no horizontal scrolling: each device is its name and a line of icons and values. It is used automatically while the table is wider than the card; `layout: table` or `layout: stacked` forces one, also in the visual editor.
@@ -104,7 +106,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - Visual editors for all cards, English and German labels, and theme-variable styling for the classic dashboard and UI Lovelace Minimalist.
 - Warn-only documentation drift check for pull requests.
 
-[Unreleased]: https://github.com/JtheGunner/ha-house-of-cards/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/JtheGunner/ha-house-of-cards/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/JtheGunner/ha-house-of-cards/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JtheGunner/ha-house-of-cards/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/JtheGunner/ha-house-of-cards/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/JtheGunner/ha-house-of-cards/compare/v0.2.2...v0.3.0
