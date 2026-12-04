@@ -12,11 +12,15 @@ export function fieldIcon(hass: HomeAssistant, view: FieldView): TemplateResult 
   return html`<ha-state-icon .hass=${hass} .stateObj=${view.stateObj}></ha-state-icon>`;
 }
 
-/** A field as a coloured icon chip with its value; `tile` and `row` also show the label. */
+/**
+ * A field as a coloured icon chip with its value; `tile` and `row` also show the label, `inline`
+ * keeps it for screen readers. `chipColor` colours the chip apart from the value.
+ */
 export function fieldTile(
   hass: HomeAssistant,
   view: FieldView,
   display: FieldDisplay = "tile",
+  chipColor?: string,
 ): TemplateResult {
   const value = html`<span class="field__value"
       >${view.value}${view.unit ? html` <span class="field__unit">${view.unit}</span>` : nothing}</span
@@ -26,10 +30,13 @@ export function fieldTile(
     style="--c: ${view.color}"
     title=${view.label}
   >
-    <span class="chip">${fieldIcon(hass, view)}</span>
+    <span class="chip" style=${chipColor ? `--c: ${chipColor}` : nothing}
+      >${fieldIcon(hass, view)}</span
+    >
     ${
       display === "inline"
-        ? html`<span class="field__text">${value}</span>`
+        ? html`<span class="visually-hidden">${view.label}</span
+            ><span class="field__text">${value}</span>`
         : html`<span class="field__text">
             <span class="field__main">${value}</span>
             <span class="field__label">${view.label}</span>
@@ -88,6 +95,26 @@ export const fieldStyles = css`
     font-size: ${fontSecondary};
     font-weight: 400;
     color: var(--secondary-text-color);
+  }
+  /* Keeps the hidden label inside the scroll area; without it it can lengthen the page. */
+  .field--inline {
+    position: relative;
+    max-width: 100%;
+  }
+  .field--inline .field__value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .field--inline .trend {
+    white-space: nowrap;
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .field--inline .chip {
     width: 28px;

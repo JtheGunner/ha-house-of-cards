@@ -968,23 +968,37 @@ describe("hoc-devices-card stacked layout", () => {
   it("renders one block per device in sort order instead of the table", async () => {
     const { root } = await stacked();
     expect(root.querySelector("table")).toBeNull();
-    const names = [...root.querySelectorAll(".stack__name")].map((el) => el.textContent?.trim());
+    const names = [...root.querySelectorAll(".stack__row .title .name")].map((el) =>
+      el.textContent?.trim(),
+    );
     expect(names).toEqual(["alpha", "bravo", "charlie"]);
-    expect(root.querySelectorAll(".stack__row:first-child .stack__item")).toHaveLength(4);
+    expect(root.querySelectorAll(".stack__row:first-child .field--inline")).toHaveLength(4);
   });
 
   const starred = [{ key: "stars", icon: "mdi:star", title_color: "pink" }];
 
-  it.each(["text", "icon", "icon_text"])("shows icon and value for %s titles", async (titles) => {
+  it.each(["text", "icon", "icon_text"])("shows chip and value for %s titles", async (titles) => {
     const { root } = await stacked({ column_titles: titles, columns: starred });
-    const item = root.querySelector(".stack__item");
+    const item = root.querySelector(".stack__row .field--inline");
     expect(item?.getAttribute("title")).toBe("Stars");
-    expect(item?.querySelector(".stack__icon ha-icon")?.getAttribute("icon")).toBe("mdi:star");
+    expect(item?.querySelector(".chip ha-icon")?.getAttribute("icon")).toBe("mdi:star");
     expect(item?.querySelector(".visually-hidden")?.textContent).toBe("Stars");
-    expect(item?.querySelector(".stack__icon")?.getAttribute("style")).toContain(
+    expect(item?.querySelector(".field__value")?.textContent?.trim()).toBe("50");
+  });
+
+  it("colours the chip with the column's colour, and with its title colour first", async () => {
+    const styles = async (column: Record<string, unknown>) => {
+      const { root } = await stacked({ columns: [{ key: "stars", ...column }] });
+      return {
+        field: root.querySelector(".field")?.getAttribute("style") ?? "",
+        chip: root.querySelector(".chip")?.getAttribute("style") ?? "",
+      };
+    };
+    expect((await styles({ color: "teal" })).field).toContain("var(--teal-color)");
+    document.body.replaceChildren();
+    expect((await styles({ color: "teal", title_color: "pink" })).chip).toContain(
       "var(--pink-color)",
     );
-    expect(item?.querySelector(".stack__value")?.textContent?.trim()).toBe("50");
   });
 
   it("shows no list of the columns above the devices", async () => {
@@ -1001,20 +1015,20 @@ describe("hoc-devices-card stacked layout", () => {
     ];
     const { root } = await mount(repos, { layout: "stacked", columns: ["stars"] });
     const rows = [...root.querySelectorAll(".stack__row")];
-    expect(rows.map((row) => row.querySelectorAll(".stack__item").length)).toEqual([1, 0]);
-    expect(rows[0]?.querySelector(".stack__value")?.textContent?.trim()).toBe("0");
+    expect(rows.map((row) => row.querySelectorAll(".field").length)).toEqual([1, 0]);
+    expect(rows[0]?.querySelector(".field__value")?.textContent?.trim()).toBe("0");
     expect(root.querySelector(".stack")?.textContent).not.toContain("—");
   });
 
   it("leaves a column without any value out of the lines", async () => {
     const { root } = await stacked({ columns: ["nope"] });
-    expect(root.querySelector(".stack__item")).toBeNull();
+    expect(root.querySelector(".field, .inline-fields")).toBeNull();
     expect(root.querySelectorAll(".stack__row")).toHaveLength(3);
   });
 
   it("gives each line the icon of its own device, never of another", async () => {
     const { root } = await stacked({ columns: ["commits_this_month"] });
-    const states = [...root.querySelectorAll(".stack__item ha-state-icon")].map(
+    const states = [...root.querySelectorAll(".stack__row ha-state-icon")].map(
       (icon) => (icon as HTMLElement & { stateObj: { state: string } }).stateObj.state,
     );
     expect(states).toEqual(["2", "10", "30"]);
@@ -1023,10 +1037,11 @@ describe("hoc-devices-card stacked layout", () => {
   const iconsIn = (root: ShadowRoot, selector: string) =>
     [...root.querySelectorAll(`${selector} ha-icon`)].map((icon) => icon.getAttribute("icon"));
 
-  it("shows one fixed icon for the CI column, whatever the state", async () => {
+  it("shows the CI state like the device card: the sensor's icon with the state", async () => {
     const { root } = await stacked({ columns: ["ci_state"] });
-    const fixed = "mdi:check-network-outline";
-    expect(iconsIn(root, ".stack__item")).toEqual([fixed, fixed, fixed]);
+    expect(root.querySelectorAll(".stack__row .chip ha-state-icon")).toHaveLength(3);
+    expect(root.querySelector(".stack__row .field__value")?.textContent?.trim()).not.toBe("");
+    expect(root.querySelector(".stack__row .field--inline .dot")).toBeNull();
   });
 
   it("tells the days since the last commit from the commits by their icon", async () => {
@@ -1049,7 +1064,7 @@ describe("hoc-devices-card stacked layout", () => {
     card.hass = hass;
     document.body.append(card);
     await card.updateComplete;
-    const items = [...(card.shadowRoot as ShadowRoot).querySelectorAll(".stack__item")];
+    const items = [...(card.shadowRoot as ShadowRoot).querySelectorAll(".field")];
     expect(items[0]?.querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:calendar-clock");
     // The other column keeps the sensor's own icon.
     expect(items[1]?.querySelector("ha-state-icon")).not.toBeNull();
@@ -1057,10 +1072,10 @@ describe("hoc-devices-card stacked layout", () => {
 
   it("prefers a column's own icon for the CI column", async () => {
     const { root } = await stacked({ columns: [{ key: "ci_state", icon: "mdi:robot" }] });
-    expect(iconsIn(root, ".stack__item")).toEqual(["mdi:robot", "mdi:robot", "mdi:robot"]);
+    expect(iconsIn(root, ".stack__row")).toEqual(["mdi:robot", "mdi:robot", "mdi:robot"]);
   });
 
-  it("shows the title instead of an icon for an attribute column without one", async () => {
+  it("marks an attribute column without an icon like the device card does", async () => {
     const hass = fixtureHass({
       devices: [{ id: "r1", name: "alpha" }],
       entities: [
@@ -1083,29 +1098,28 @@ describe("hoc-devices-card stacked layout", () => {
     card.hass = hass;
     document.body.append(card);
     await card.updateComplete;
-    const root = card.shadowRoot as ShadowRoot;
-    const item = root.querySelector(".stack__item");
-    expect(item?.querySelector(".stack__label")?.textContent?.trim()).toBe("Tag");
-    expect(item?.querySelector("ha-icon, ha-state-icon, .visually-hidden")).toBeNull();
-    expect(item?.querySelector(".stack__value")?.textContent?.trim()).toBe("v1.2.3");
+    const item = (card.shadowRoot as ShadowRoot).querySelector(".field--inline");
+    expect(item?.querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:information-outline");
+    expect(item?.querySelector(".visually-hidden")?.textContent).toBe("Tag");
+    expect(item?.querySelector(".field__value")?.textContent?.trim()).toBe("v1.2.3");
   });
 
   it("keeps status dot, link and cell actions", async () => {
     const linked = REPOS.map((repo) => ({ ...repo, url: `https://example.com/${repo.id}` }));
     const { root } = await mount(linked, { layout: "stacked", show_status: true, link: "device" });
-    expect(root.querySelector(".stack__name .dot")).not.toBeNull();
-    expect(root.querySelector(".stack__name a")?.getAttribute("href")).toMatch(
+    expect(root.querySelector(".stack__row .title .dot")).not.toBeNull();
+    expect(root.querySelector(".stack__row .title .name a")?.getAttribute("href")).toMatch(
       /^https:\/\/example\.com\//,
     );
     const received = collect(root, "hass-more-info");
-    (root.querySelector(".stack__value .cell-action") as HTMLElement).click();
+    (root.querySelector(".stack__row .cell-action .chip") as HTMLElement).click();
     expect(received).toHaveLength(1);
   });
 
   it("runs the name's tap action", async () => {
     const { root } = await stacked({ tap_action: { action: "more-info" } });
     const received = collect(root, "hass-more-info");
-    (root.querySelector(".stack__name .action") as HTMLElement).click();
+    (root.querySelector(".stack__row .name .action") as HTMLElement).click();
     expect(received).toHaveLength(1);
   });
 
@@ -1119,8 +1133,8 @@ describe("hoc-devices-card stacked layout", () => {
     });
     const held = collect(root, "ll-custom");
     const tapped = collect(root, "hass-more-info");
-    press(root.querySelector(".stack__name .action") as HTMLElement, 600);
-    press(root.querySelector(".stack__value .cell-action") as HTMLElement, 600);
+    press(root.querySelector(".stack__row .name .action") as HTMLElement, 600);
+    press(root.querySelector(".stack__row .cell-action") as HTMLElement, 600);
     expect(held).toHaveLength(2);
     expect(tapped).toHaveLength(0);
     vi.useRealTimers();

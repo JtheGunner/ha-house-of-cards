@@ -21,7 +21,8 @@ import {
 import { t } from "../../../core/i18n";
 import { resolveLink } from "../../../core/link";
 import { colorDot, statusDot, trendArrow } from "../../../core/parts";
-import { fieldIcon } from "../../../core/parts/field-tile";
+import { compactStyles } from "../../../core/parts/compact";
+import { fieldIcon, fieldStyles, fieldTile } from "../../../core/parts/field-tile";
 import { headerStyles } from "../../../core/parts/header";
 import { fontSecondary } from "../../../core/parts/typography";
 import { listPlatforms, PRESETS, presetOfDevice, selectDevices } from "../../../core/presets";
@@ -37,21 +38,27 @@ import type { HomeAssistant } from "../../../core/types";
 import type { CardDefinition } from "../../../registry";
 import { DevicesEditor } from "./editor";
 import { nextLayout, TABLE_STATE, type LayoutState } from "./layout";
-import { renderStacked, stackedStyles, type ColumnTitles, type StackedColumn } from "./stacked";
+import { renderStacked, stackedStyles } from "./stacked";
 
 export const DEVICES_CARD_TAG = "hoc-devices-card";
 const GENERIC_COLUMN_COUNT = 4;
 /**
- * Icons the stacked layout uses instead of the sensor's own, as the icon is all that names a column
- * there. The CI icon follows the state and would read like a second status next to the dot; GitHub
- * Pulse gives the days since the last commit the same icon as the commits.
+ * Icons the stacked layout uses instead of the sensor's own, as the icon is all that shows a column
+ * there. GitHub Pulse gives the days since the last commit the same icon as the commits.
  */
 const STACKED_ICONS: Record<string, string> = {
-  ci_state: "mdi:check-network-outline",
   days_since_last_commit: "mdi:calendar-clock",
 };
 
 export type DevicesLayout = "auto" | "table" | "stacked";
+type ColumnTitles = "text" | "icon" | "icon_text";
+
+interface ColumnHeader {
+  title: string;
+  /** `nothing` when no device has a value to take an icon from. */
+  icon: unknown;
+  color: string | undefined;
+}
 
 export interface DevicesConfig extends BaseConfig {
   /** The devices to list. Without any, every device of `platform` is listed. */
@@ -167,6 +174,8 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
   static override styles = [
     ...HocBaseCard.styles,
     headerStyles,
+    fieldStyles,
+    compactStyles,
     stackedStyles,
     css`
       ha-card {
@@ -527,50 +536,52 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
     return this.wrapCell(deviceId, spec, content);
   }
 
-  /**
-   * The icon of one value in the stacked layout, taken from the device's own sensor. `nothing` for
-   * an attribute without an `icon`, because every attribute would get the same one.
-   */
-  private stackedIcon(spec: FieldSpec, view: FieldView): unknown {
+  /** One value of the stacked layout, built like a compact field of the device card. */
+  private stackedItem(
+    deviceId: string,
+    spec: FieldSpec,
+    view: FieldView,
+    header: ColumnHeader,
+  ): TemplateResult {
     const { hass } = this;
-    if (!hass || (view.attribute && !spec.icon)) return nothing;
-    const icon = spec.icon ?? (spec.attribute ? undefined : STACKED_ICONS[spec.key]);
-    return fieldIcon(hass, icon ? { ...view, icon } : view);
+    if (!hass) return html``;
+    const icon = view.icon ?? (spec.attribute ? undefined : STACKED_ICONS[spec.key]);
+    const field = { ...view, label: header.title, ...(icon ? { icon } : {}) };
+    return this.wrapCell(deviceId, spec, fieldTile(hass, field, "inline", header.color));
   }
 
   private renderStackedList(
     rows: Row[],
     specs: FieldSpec[],
-    headers: StackedColumn[],
+    headers: ColumnHeader[],
   ): TemplateResult {
     return renderStacked(
       rows.map((row) => ({
-        name: this.nameContent(row),
-        values: specs.map((spec) => {
+        dot: this.statusMark(row),
+        name: this.renderName(row),
+        items: specs.flatMap((spec, index) => {
           const view = row.views.get(fieldId(spec));
-          if (!view) return undefined;
-          return {
-            content: this.cellContent(row.id, view, spec),
-            icon: this.stackedIcon(spec, view),
-          };
+          const header = headers[index];
+          return view && header ? [this.stackedItem(row.id, spec, view, header)] : [];
         }),
       })),
-      headers,
     );
+  }
+
+  private statusMark(row: Row): TemplateResult | typeof nothing {
+    return this.config?.show_status ? colorDot(row.statusColor) : nothing;
   }
 
   private nameContent(row: Row): TemplateResult {
     return html`<span class="name__content"
-      >${this.config?.show_status ? colorDot(row.statusColor) : nothing}<span class="name__text"
-        >${this.renderName(row)}</span
-      ></span
+      >${this.statusMark(row)}<span class="name__text">${this.renderName(row)}</span></span
     >`;
   }
 
   private renderTable(
     rows: Row[],
     specs: FieldSpec[],
-    headers: StackedColumn[],
+    headers: ColumnHeader[],
     titles: ColumnTitles,
   ): TemplateResult {
     const { hass, config } = this;
@@ -632,7 +643,7 @@ export class DevicesCard extends HocBaseCard<DevicesConfig> {
     }
 
     const titles = config.column_titles ?? "text";
-    const headers = specs.map((spec): StackedColumn => {
+    const headers = specs.map((spec): ColumnHeader => {
       const id = fieldId(spec);
       const view = rows
         .map((row) => row.views.get(id))

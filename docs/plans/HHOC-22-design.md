@@ -26,31 +26,26 @@ A was chosen because it keeps every value visible for any column count and leave
 
 ### Stacked layout
 
-One block per device, separated by the existing divider:
+One compact view per device, as in the `compact` layout of the device card, separated by dividers inside one card:
 
-- First line: status dot and name, with the same link, tap and hold behaviour as in the table.
-- Below: one wrapping line of items, each an icon followed by its value, in column order.
-- No legend: the user tried one on a phone and removed it, as it took too much room.
-- Each item shows the icon of its own device's sensor; `ci_state` and `days_since_last_commit` have fixed icons, and an attribute column without `icon` shows its title instead.
-- Items show the icon, whatever `column_titles` says; that option applies to the table only. A column no device has a value for does not appear.
-- A value that does not exist is left out of the line.
-- Each item carries the column title as tooltip and accessible name.
-- `title_color`, `color`, formats, trend arrows, units and cell actions apply as in the table. `align` has no effect.
-- The name column title (`device_title`) is not shown.
+- First line: status dot (with `show_status`) and name, with the same link, tap and hold behaviour as in the table.
+- Below: a wrapping line of icon chips with their values, in column order.
+- The device card and the stacked layout build both lines with the same code (`src/core/parts/compact.ts`, `fieldTile`).
+- The chip takes the column's `icon`, else the sensor's own; `days_since_last_commit` has a fixed calendar icon, and an attribute column without `icon` gets the information icon.
+- `color` and `title_color` tint the chip (`title_color` wins); the value is coloured only for a tone.
+- Formats, trend arrows, units and cell actions apply as in the table; tap and hold react on chip and value. `align`, `column_titles` and `device_title` have no effect.
+- A value that does not exist is left out. Each value carries the column title as tooltip and for screen readers.
 - Long names and values wrap, so a block never overflows.
 - Sorting and `max_height` work as in the table.
 
 ### Stacked layout: variants
 
-The first version showed a grid of labelled values. On a real phone, with two cards in a horizontal stack, each card was half the screen wide, the grid had one column and a device took about half a screen.
-
-| Variant                             | Trade-off                                                                    |
-| ----------------------------------- | ---------------------------------------------------------------------------- |
-| Compact list, tap to expand         | Best overview; hides values behind a tap                                     |
-| Line of icons and values (chosen)   | Everything stays visible in two or three lines; the icons have to be learned |
-| One column at a time, chosen on top | Best for comparing; never shows all values of a device together              |
-
-Chosen by the user, who accepts learning the icons.
+| Variant                                  | Trade-off                                                                       |
+| ---------------------------------------- | ------------------------------------------------------------------------------- |
+| Grid of labelled values                  | Readable; a device takes about half a phone screen when two cards share a row   |
+| Plain line of small icons and values     | Compact; looks unlike the other cards                                           |
+| Compact device view, dividers (chosen)   | Same look as the device card; a little taller than the plain line               |
+| One card per device with its status edge | Closest to the device card; cards inside a card, more space between the devices |
 
 ### Choosing the layout
 
@@ -68,7 +63,7 @@ Limit: if only the values get shorter while the card is stacked, it stays stacke
 
 ## Testing
 
-- Unit tests: stacked rendering (icons for every `column_titles` value, columns without an icon, missing values), forced `table` and `stacked`, automatic switching in both directions with stubbed widths, actions in the stacked layout, editor option.
+- Unit tests: stacked rendering (chips for every `column_titles` value, chip colours, attribute columns, missing values), forced `table` and `stacked`, automatic switching in both directions with stubbed widths, actions in the stacked layout, editor option.
 - Existing table tests pass unchanged.
 - Visual check at 360 px, at half that width (two cards side by side) and at desktop width.
 - Card documentation and changelog updated.

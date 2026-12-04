@@ -8,6 +8,7 @@ import {
   type FieldConfig,
   type FieldView,
 } from "./fields";
+import { compactStyles, inlineFields, titleLine } from "./parts/compact";
 import { fieldStyles, fieldTile } from "./parts/field-tile";
 import { headerStyles } from "./parts/header";
 import { resolveLink } from "./link";
@@ -65,6 +66,7 @@ export abstract class HocFieldsCard<C extends FieldsConfig> extends HocBaseCard<
     ...HocBaseCard.styles,
     fieldStyles,
     headerStyles,
+    compactStyles,
     css`
       ha-card {
         /* Keep the theme's card shadow; the inset line is the status edge. */
@@ -78,12 +80,6 @@ export abstract class HocFieldsCard<C extends FieldsConfig> extends HocBaseCard<
         grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
         gap: 14px 12px;
         margin-top: 14px;
-      }
-      .inline-fields {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px 14px;
-        margin-top: 8px;
       }
       .rows {
         margin-top: 8px;
@@ -144,9 +140,7 @@ export abstract class HocFieldsCard<C extends FieldsConfig> extends HocBaseCard<
     const { hass } = this;
     if (!hass || views.length === 0) return nothing;
     if (layout === "compact") {
-      return html`<div class="inline-fields">
-        ${views.map((view) => fieldTile(hass, view, "inline"))}
-      </div>`;
+      return inlineFields(views.map((view) => fieldTile(hass, view, "inline")));
     }
     if (layout === "list") {
       return html`<div class="rows">${views.map((view) => fieldTile(hass, view, "row"))}</div>`;
@@ -202,18 +196,14 @@ export abstract class HocFieldsCard<C extends FieldsConfig> extends HocBaseCard<
             ? nothing
             : html`<div class="header header--badge-only">${badge}</div>`
           : html`<div class="header">
-              <div class="title">
-                ${dot}
-                <span class="name"
-                  >${
-                    linkTarget
-                      ? html`<a href=${linkTarget} target="_blank" rel="noopener noreferrer"
-                          >${name}</a
-                        >`
-                      : name
-                  }</span
-                >
-              </div>
+              ${titleLine(
+                dot,
+                linkTarget
+                  ? html`<a href=${linkTarget} target="_blank" rel="noopener noreferrer"
+                      >${name}</a
+                    >`
+                  : name,
+              )}
               ${badge}
             </div>`
       }

@@ -1,6 +1,6 @@
 # Device card
 
-<!-- drift: src/cards/generic/device/card.ts, src/core/fields-card.ts, src/core/fields.ts, src/core/presets.ts, src/core/status.ts -->
+<!-- drift: src/cards/generic/device/card.ts, src/core/fields-card.ts, src/core/parts/compact.ts, src/core/parts/field-tile.ts, src/core/fields.ts, src/core/presets.ts, src/core/status.ts -->
 
 Any device of any integration: you choose which sensors and attributes to show. Devices of GitHub Pulse (repositories and your profile) and YouTrack (projects) start with ready-made fields and status.
 
