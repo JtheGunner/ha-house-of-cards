@@ -2734,7 +2734,11 @@ var Wn = o`
   .stack__row {
     padding: 10px 0;
   }
+  /* The first name sits where the device card has it; below a card title it keeps some distance. */
   .stack__row:first-child {
+    padding-top: 0;
+  }
+  .header + .scroll .stack__row:first-child {
     padding-top: 4px;
   }
   .stack__row:last-child {
@@ -2748,6 +2752,13 @@ var Wn = o`
     display: flex;
     min-width: 0;
     max-width: 100%;
+  }
+  /* Blocks reach the edges of the scroll area, which would cut off an outline drawn outside. */
+  .stack .cell-action:focus-visible,
+  .stack .action:focus-visible,
+  .stack a:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
   }
 `, Gn = "hoc-devices-card", Kn = 4, qn = { days_since_last_commit: "mdi:calendar-clock" }, Jn = {
 	deviceId: "",

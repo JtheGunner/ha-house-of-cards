@@ -1116,6 +1116,11 @@ describe("hoc-devices-card stacked layout", () => {
     expect(received).toHaveLength(1);
   });
 
+  it("shows no status dot without show_status", async () => {
+    const { root } = await stacked();
+    expect(root.querySelector(".stack .dot")).toBeNull();
+  });
+
   it("runs the name's tap action", async () => {
     const { root } = await stacked({ tap_action: { action: "more-info" } });
     const received = collect(root, "hass-more-info");

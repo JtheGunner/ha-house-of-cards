@@ -29,7 +29,11 @@ export const stackedStyles = css`
   .stack__row {
     padding: 10px 0;
   }
+  /* The first name sits where the device card has it; below a card title it keeps some distance. */
   .stack__row:first-child {
+    padding-top: 0;
+  }
+  .header + .scroll .stack__row:first-child {
     padding-top: 4px;
   }
   .stack__row:last-child {
@@ -43,5 +47,12 @@ export const stackedStyles = css`
     display: flex;
     min-width: 0;
     max-width: 100%;
+  }
+  /* Blocks reach the edges of the scroll area, which would cut off an outline drawn outside. */
+  .stack .cell-action:focus-visible,
+  .stack .action:focus-visible,
+  .stack a:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
   }
 `;
