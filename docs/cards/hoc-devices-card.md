@@ -1,6 +1,6 @@
 # Devices card
 
-<!-- drift: src/cards/generic/devices/card.ts, src/core/format.ts, src/core/presets.ts, src/core/status.ts, src/core/link.ts, src/core/fields.ts, src/core/actions.ts, src/cards/generic/devices/layout.ts, src/cards/generic/devices/stacked.ts -->
+<!-- drift: src/cards/generic/devices/card.ts, src/core/format.ts, src/core/presets.ts, src/core/status.ts, src/core/link.ts, src/core/fields.ts, src/core/actions.ts, src/cards/generic/devices/layout.ts, src/cards/generic/devices/stacked.ts, src/core/parts/compact.ts, src/core/parts/field-tile.ts -->
 
 Several devices as a sortable table. List the devices of one integration, or pick any devices. GitHub Pulse (repositories) and YouTrack (projects) come with ready-made columns and status.
 
@@ -43,19 +43,19 @@ Without `devices` and `platform` the card asks you to choose one of them. With `
 
 ## Narrow screens
 
-A table with several columns does not fit on a phone. The stacked layout shows one block per device instead: the status dot and name first, then a line of icons and values that wraps. Nothing scrolls sideways.
+A table with several columns does not fit on a phone. The stacked layout shows one block per device instead, built like the [device card](hoc-device-card.md) in its `compact` layout: the status dot (with `show_status`) and name first, then a wrapping line of coloured icons and values. Dividers separate the devices, and nothing scrolls sideways.
 
 With `layout: auto` the card stacks while the table is wider than the card, and returns to the table once there is room again. It follows the width of the card, not the type of device, so a narrow dashboard column on a desktop stacks too. `table` and `stacked` force one layout.
 
 In the stacked layout:
 
-- Values are labelled by their sensor's icon; `column_titles` applies to the table only. Each line shows the device's own icon. `ci_state` keeps one icon, as its dot shows the state, and `days_since_last_commit` gets a calendar icon, so that it differs from the commits.
-- Where two columns still share an icon, set `icon` on one of them to tell them apart.
-- An attribute column without `icon` shows its title in front of the value instead.
+- Values are labelled by their icon, not by a title; `column_titles` applies to the table only. The icon is the column's `icon`, else the device's own sensor icon. `days_since_last_commit` gets a calendar icon, so that it differs from the commits.
+- Attribute columns without `icon` all get the same information icon. Where two columns share an icon, set `icon` on one of them to tell them apart.
+- `ci_state` shows its state as text next to the icon instead of a dot.
 - A value that does not exist is left out. A column no device has a value for does not appear at all.
 - Long values take a line of their own; `format` shortens a date, for example.
-- `title_color` colours the column's icon.
-- Sorting, status, link, colours, formats, trend arrows and tap and hold actions work as in the table.
+- `color` tints the icon of the value; the text is coloured only for success, warning and failure. `title_color` colours the icon too and takes precedence.
+- Sorting, status, link, formats, trend arrows and tap and hold actions work as in the table; tap and hold react on the icon and the value.
 - `align` and `device_title` have no effect.
 - `max_height` still applies; as blocks are taller than table rows, fewer devices are visible at once.
 

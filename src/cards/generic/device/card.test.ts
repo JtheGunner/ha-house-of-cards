@@ -76,6 +76,14 @@ describe("hoc-device-card", () => {
     ).not.toBeNull();
   });
 
+  it("names each compact value for screen readers", async () => {
+    const { root } = await mount(ENTITIES, {
+      layout: "compact",
+      fields: [{ key: "battery", name: "Akku" }],
+    });
+    expect(root.querySelector(".field--inline .visually-hidden")?.textContent).toBe("Akku");
+  });
+
   it("rejects malformed fields in the config", () => {
     const card = document.createElement("hoc-device-card") as DeviceCard;
     expect(() => card.setConfig({ type: "x", device: "d1", fields: "battery" } as never)).toThrow(

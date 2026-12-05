@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- `hoc-devices-card`: the stacked layout now looks like the `compact` layout of `hoc-device-card`: coloured icon chips next to the values, and the device name in the style of the card title. `ci_state` shows its sensor icon and state instead of a fixed icon and a dot, an attribute column without `icon` gets the information icon instead of its title, and `color` tints the icon rather than the text.
+
 ## [0.5.0] - 2026-12-04
 
 ### Added
