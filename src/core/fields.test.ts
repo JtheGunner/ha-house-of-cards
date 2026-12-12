@@ -386,7 +386,12 @@ describe("discoverFieldOptions", () => {
 });
 
 describe("detectColumnKind", () => {
-  const twoDevices = (a: string, b: string, attributes: Record<string, unknown> = {}) =>
+  const twoDevices = (
+    a: string,
+    b: string,
+    attributes: Record<string, unknown> = {},
+    attributesB = attributes,
+  ) =>
     fixtureHass({
       devices: [
         { id: "a", name: "a" },
@@ -394,7 +399,7 @@ describe("detectColumnKind", () => {
       ],
       entities: [
         { platform: "x", deviceId: "a", translationKey: "s", state: a, attributes },
-        { platform: "x", deviceId: "b", translationKey: "s", state: b, attributes },
+        { platform: "x", deviceId: "b", translationKey: "s", state: b, attributes: attributesB },
       ],
     });
   const kind = (hass: HomeAssistant, attribute?: string) =>
@@ -411,9 +416,15 @@ describe("detectColumnKind", () => {
     expect(kind(twoDevices("x", "x"), "n")).toBeUndefined();
   });
 
-  it("treats an attribute that is neither text nor number as text", () => {
+  it("treats a boolean attribute as text and an array, shown as its length, as a number", () => {
     expect(kind(twoDevices("x", "x", { flag: true }), "flag")).toBe("text");
-    expect(kind(twoDevices("x", "x", { items: [1, 2] }), "items")).toBe("text");
+    expect(kind(twoDevices("x", "x", { items: ["a", "b"] }), "items")).toBe("number");
+  });
+
+  it("skips an object attribute, which the card does not render", () => {
+    const object = { o: { a: 1 } };
+    expect(kind(twoDevices("x", "x", object, { o: "2026-12-01" }), "o")).toBe("date");
+    expect(kind(twoDevices("x", "x", object), "o")).toBeUndefined();
   });
 
   it("skips an empty attribute and ignores what the sensor declares for it", () => {
@@ -430,6 +441,11 @@ describe("detectColumnKind", () => {
     expect(missing({ unit_of_measurement: "d" })).toBe("number");
     expect(missing({ state_class: "measurement" })).toBe("number");
     expect(missing({})).toBeUndefined();
+  });
+
+  it("asks the next device when the first one declares nothing", () => {
+    const hass = twoDevices("unavailable", "unknown", {}, { unit_of_measurement: "d" });
+    expect(kind(hass)).toBe("number");
   });
 
   it("is unknown when no device has the sensor", () => {

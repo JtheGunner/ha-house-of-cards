@@ -349,6 +349,15 @@ export function discoverFieldOptions(hass: HomeAssistant, deviceId: string): Fie
   });
 }
 
+/** The type of a value as the card renders it, or `undefined` for one it has nothing to show for. */
+function renderedKind(raw: unknown): ValueKind | undefined {
+  if (typeof raw === "number") return "number";
+  if (typeof raw === "string") return isMissing(raw.trim()) ? undefined : valueKind(raw);
+  if (typeof raw === "boolean") return "text";
+  // An array is shown as its length; anything else is not shown.
+  return Array.isArray(raw) ? "number" : undefined;
+}
+
 /** What a sensor without a value says about its own type. */
 function declaredKind({ attributes }: HassEntityState): ValueKind | undefined {
   const deviceClass = attributes["device_class"];
@@ -371,11 +380,9 @@ export function detectColumnKind(
     const stateObj = resolveDeviceEntities(hass, deviceId)[key];
     if (!stateObj) continue;
     const raw = attribute ? stateObj.attributes[attribute] : stateObj.state;
-    if (raw === undefined || raw === null || (typeof raw === "string" && isMissing(raw.trim()))) {
-      withoutValue.push(stateObj);
-      continue;
-    }
-    return typeof raw === "number" || typeof raw === "string" ? valueKind(raw) : "text";
+    const kind = renderedKind(raw);
+    if (kind) return kind;
+    withoutValue.push(stateObj);
   }
   return attribute ? undefined : withoutValue.map(declaredKind).find(Boolean);
 }
