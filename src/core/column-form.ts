@@ -2,7 +2,7 @@
 
 import { choiceSelector, type FormSchemaItem } from "./editor";
 import type { FieldConfig, FieldOption, FieldSpec } from "./fields";
-import { DEFAULT_SEPARATOR, type FormatConfig, type ValueKind } from "./format";
+import { DATE_STYLES, DEFAULT_SEPARATOR, type FormatConfig, type ValueKind } from "./format";
 import { editorLabel, t, type LocaleKey } from "./i18n";
 import type { HomeAssistant } from "./types";
 
@@ -20,7 +20,6 @@ const FORMAT_OPTIONS: Record<FormatType, FormatOption[]> = {
   date: ["style"],
 };
 const ALL_FORMAT_OPTIONS: FormatOption[] = ["decimals", "abbreviate", "grouping", "unit", "style"];
-const DATE_STYLES = ["short", "long", "relative"];
 /** Form keys that are stored under the same name. */
 const PLAIN_NAMES = ["name", "icon", "color", "title_color", "align"] as const;
 const ACTION_NAMES = ["tap_action", "hold_action"] as const;
@@ -116,18 +115,21 @@ function formatFromForm(
 }
 
 /**
- * The column the form describes, or `undefined` while it has no sensor. Only changed fields are
- * written, so everything else keeps its exact form, including keys only YAML knows.
+ * The previous column with the changed fields of the form written into it. Everything else keeps its
+ * exact form, including keys only YAML knows. The result may still lack a sensor, despite its type:
+ * it then only holds what was chosen so far.
  */
-export function columnFromForm(
+export function mergeForm(
   data: ColumnForm,
   previous: FieldConfig | undefined,
   language: string,
 ): FieldConfig | undefined {
-  if (typeof data["key"] !== "string" || data["key"] === "") return undefined;
   const before = columnToForm(previous, language);
-  const changed = (name: string): boolean =>
-    data[name] !== before[name] && !(isEmpty(data[name]) && isEmpty(before[name]));
+  const changed = (name: string): boolean => {
+    // A cleared format dropdown means the same as `none`.
+    const value = name === "format_type" ? formatType(data[name]) : data[name];
+    return value !== before[name] && !(isEmpty(value) && isEmpty(before[name]));
+  };
   if (!Object.keys(before).some(changed)) return previous;
 
   const column: Record<string, unknown> =
@@ -150,6 +152,16 @@ export function columnFromForm(
     setOrDelete(column, "format", Object.keys(format).length > 0 ? format : undefined);
   }
   return column as unknown as FieldConfig;
+}
+
+/** The column the form describes, or `undefined` while it has no sensor. */
+export function columnFromForm(
+  data: ColumnForm,
+  previous: FieldConfig | undefined,
+  language: string,
+): FieldConfig | undefined {
+  if (typeof data["key"] !== "string" || data["key"] === "") return undefined;
+  return mergeForm(data, previous, language);
 }
 
 /** A collapsible group of fields whose values stay on the form's top level. */
@@ -180,7 +192,7 @@ function formatFields(
   const type = formatType(data["format_type"]);
   const kind = type === "none" ? detected : type;
   if (kind === "date") {
-    const styles = type === "none" ? ["none", ...DATE_STYLES] : DATE_STYLES;
+    const styles = type === "none" ? ["none", ...DATE_STYLES] : [...DATE_STYLES];
     return [choiceSelector(hass, "format_style", styles, "format_style")];
   }
   const unit: FormSchemaItem = { name: "format_unit", selector: { text: {} } };

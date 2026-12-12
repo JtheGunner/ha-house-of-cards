@@ -1,8 +1,8 @@
-import { discoverFieldOptions, type FieldOption } from "../../../core/fields";
+import { css, html, nothing, type TemplateResult } from "lit";
+import { discoverFieldOptions, type FieldConfig, type FieldOption } from "../../../core/fields";
 import {
   actionSelector,
   choiceSelector,
-  fieldsSelectorFromOptions,
   filterSelector,
   HocBaseEditor,
   layoutSelector,
@@ -14,6 +14,10 @@ import {
 import { editorLabel, t } from "../../../core/i18n";
 import { listPlatforms, selectDevices } from "../../../core/presets";
 import type { DevicesConfig } from "./card";
+import "./columns";
+
+/** Shared, so that the column list sees no change while the config holds no columns. */
+const NO_COLUMNS: FieldConfig[] = [];
 
 /** How the devices of an integration are narrowed down; only the form holds it. */
 type Selection = "devices" | "filter";
@@ -22,13 +26,20 @@ export class DevicesEditor extends HocBaseEditor<DevicesConfig> {
   static override properties = {
     ...HocBaseEditor.properties,
     chosenSelection: { state: true },
+    columnOpen: { state: true },
   };
+
+  static override styles = css`
+    ha-form[hidden] {
+      display: none;
+    }
+  `;
 
   /** The switch while the config holds neither devices nor a filter. */
   declare chosenSelection: Selection | undefined;
+  /** While a column is edited, its view replaces the other options. */
+  declare columnOpen: boolean | undefined;
 
-  protected override fieldListNames = ["columns"];
-  protected override columnListNames = ["columns"];
   protected override ruleListNames = ["status", "filter"];
   protected override linkNames = ["link"];
   protected override actionNames = ["tap_action", "hold_action"];
@@ -110,14 +121,17 @@ export class DevicesEditor extends HocBaseEditor<DevicesConfig> {
     ];
   }
 
-  protected schema(): FormSchemaItem[] {
-    const { hass, config } = this;
-    const ids = this.deviceIds();
-    const options = this.columnOptions(ids);
-    const { hasDevicePage, attributeUrls } = linkSources(hass, ids);
-    const hasPathNames =
-      !!hass &&
-      selectDevices(hass, config?.devices, config?.platform).some((d) => d.name.includes("/"));
+  private columnsChanged(event: CustomEvent<{ columns: FieldConfig[] }>): void {
+    const config: Record<string, unknown> = { ...this.config };
+    const { columns } = event.detail;
+    if (columns.length > 0) config["columns"] = columns;
+    else delete config["columns"];
+    this.emitConfig(config);
+  }
+
+  /** The options above the column list; `schemaAfterColumns` holds the others. */
+  protected schema(options = this.columnOptions(this.deviceIds())): FormSchemaItem[] {
+    const { hass } = this;
     const platforms = hass ? listPlatforms(hass) : [];
     const platformOptions = [
       { value: "none", label: hass ? t(hass, "platform_none") : "none" },
@@ -129,7 +143,16 @@ export class DevicesEditor extends HocBaseEditor<DevicesConfig> {
       choiceSelector(hass, "titles", ["text", "icon", "icon_text"], "column_titles"),
       { name: "platform", selector: { select: { mode: "dropdown", options: platformOptions } } },
       ...this.selectionSchema(options),
-      fieldsSelectorFromOptions(hass, options, "columns", true),
+    ];
+  }
+
+  private schemaAfterColumns(ids: string[], options: FieldOption[]): FormSchemaItem[] {
+    const { hass, config } = this;
+    const { hasDevicePage, attributeUrls } = linkSources(hass, ids);
+    const hasPathNames =
+      !!hass &&
+      selectDevices(hass, config?.devices, config?.platform).some((d) => d.name.includes("/"));
+    return [
       {
         name: "sort_by",
         selector: {
@@ -155,5 +178,25 @@ export class DevicesEditor extends HocBaseEditor<DevicesConfig> {
       layoutSelector(hass, ["auto", "table", "stacked"]),
       { name: "max_height", selector: { number: { min: 100, max: 2000, mode: "box" } } },
     ];
+  }
+
+  protected override render(): TemplateResult | typeof nothing {
+    const { hass, config } = this;
+    if (!hass || !config) return nothing;
+    const ids = this.deviceIds();
+    const options = this.columnOptions(ids);
+    const hidden = this.columnOpen === true;
+    return html`${this.renderForm(this.schema(options), hidden)}
+      <hoc-columns-editor
+        .hass=${hass}
+        .columns=${Array.isArray(config.columns) ? config.columns : NO_COLUMNS}
+        .options=${options}
+        .deviceIds=${ids}
+        @columns-changed=${this.columnsChanged}
+        @column-view=${(event: CustomEvent<{ open: boolean }>) => {
+          this.columnOpen = event.detail.open;
+        }}
+      ></hoc-columns-editor>
+      ${this.renderForm(this.schemaAfterColumns(ids, options), hidden)}`;
   }
 }

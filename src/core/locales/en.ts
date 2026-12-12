@@ -122,7 +122,7 @@ export const en = {
   editor_section_format: "Format",
   editor_section_behaviour: "Behaviour",
   editor_format_abbreviate: "Abbreviate (12.5k)",
-  format_style_none: "Unchanged",
+  format_style_none: "As is",
   format_detected_number: "detected: number",
   format_detected_text: "detected: text",
   format_detected_date: "detected: date",

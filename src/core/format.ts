@@ -87,7 +87,7 @@ export type ValueKind = "number" | "text" | "date";
 
 export const DEFAULT_SEPARATOR = "'";
 
-const DATE_STYLES = ["short", "long", "relative"] as const;
+export const DATE_STYLES = ["short", "long", "relative"] as const;
 const MAX_DECIMALS = 10;
 /** Enough fraction digits to write a number without rounding it. */
 const UNROUNDED_DIGITS = 20;

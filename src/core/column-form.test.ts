@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { columnFromForm, columnSchema, columnToForm, type ColumnForm } from "./column-form";
+import {
+  columnFromForm,
+  columnSchema,
+  columnToForm,
+  mergeForm,
+  type ColumnForm,
+} from "./column-form";
 import type { FormSchemaItem } from "./editor";
 import type { FieldConfig } from "./fields";
 import type { ValueKind } from "./format";
@@ -153,6 +159,12 @@ describe("columnFromForm", () => {
     });
   });
 
+  it("treats a cleared format dropdown like unchanged", () => {
+    const column = { key: "s", format: { abbreviate: true } };
+    expect(edit(column, { format_type: undefined })).toBe(column);
+    expect(edit(column, { format_type: undefined, name: "N" })).toEqual({ ...column, name: "N" });
+  });
+
   it("drops the keys the new type does not know", () => {
     const column = { key: "s", format: { type: "number" as const, decimals: 1, abbreviate: true } };
     expect(edit(column, { format_type: "date" })).toEqual({ key: "s", format: { type: "date" } });
@@ -197,6 +209,17 @@ describe("columnFromForm", () => {
     const column = { key: "s", format: { type: "number" as const, decimals: 1 } };
     edit(column, { format_type: "date", name: "N" });
     expect(column).toEqual({ key: "s", format: { type: "number", decimals: 1 } });
+  });
+});
+
+describe("mergeForm", () => {
+  it("writes the changed fields into a column that has no sensor yet", () => {
+    const data = { ...columnToForm(undefined, "en"), name: "N", format_type: "number" };
+    expect(mergeForm(data, undefined, "en")).toEqual({ name: "N", format: { type: "number" } });
+  });
+
+  it("returns the previous column when nothing changed", () => {
+    expect(mergeForm(columnToForm(undefined, "en"), undefined, "en")).toBeUndefined();
   });
 });
 
@@ -274,6 +297,19 @@ describe("columnSchema", () => {
     const hass = { locale: { language } } as never;
     expect(columnSchema(hass, [], {}, undefined).map((item) => item.title)).toEqual(titles);
   });
+
+  it.each(["en", "de"])(
+    "calls an unchanged date style like an unchanged format in %s",
+    (language) => {
+      const hass = { locale: { language } } as never;
+      const format = columnSchema(hass, [], { format_type: "none" }, "date")[2]!;
+      const [type, style] = format.schema!.map(
+        (field) =>
+          (field.selector as { select: { options: { label: string }[] } }).select.options[0]!.label,
+      );
+      expect(style).toBe(type);
+    },
+  );
 
   it("requires a sensor and offers the given ones", () => {
     const options = [{ value: "stars", label: "Stars" }];
