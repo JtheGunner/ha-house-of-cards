@@ -46,6 +46,11 @@ export const EDITOR_OPTION_NAMES = [
   "sensor",
   "icon",
   "color",
+  "section_general",
+  "section_appearance",
+  "section_format",
+  "section_behaviour",
+  "format_abbreviate",
 ] as const;
 
 /** The label of an editor option in the Home Assistant language, starting with a capital letter. */

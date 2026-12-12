@@ -117,6 +117,21 @@ export const en = {
   editor_filter_match: "A device has to match",
   filter_match_all: "All rules",
   filter_match_any: "At least one rule",
+  editor_section_general: "General",
+  editor_section_appearance: "Appearance",
+  editor_section_format: "Format",
+  editor_section_behaviour: "Behaviour",
+  editor_format_abbreviate: "Abbreviate (12.5k)",
+  format_style_none: "Unchanged",
+  format_detected_number: "detected: number",
+  format_detected_text: "detected: text",
+  format_detected_date: "detected: date",
+  format_detected_unknown: "type not detected",
+  column_title: "Column",
+  column_add: "Add column",
+  column_edit: "Edit",
+  column_delete: "Delete",
+  column_back: "Back",
 } as const;
 
 export type LocaleKey = keyof typeof en;

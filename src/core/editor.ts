@@ -17,9 +17,13 @@ export interface FormSchemaItem {
   name: string;
   selector: Record<string, unknown>;
   required?: boolean;
-  /** A `grid` lays its `schema` out side by side. */
-  type?: "grid";
+  /** A `grid` lays its `schema` out side by side, an `expandable` puts it into a section. */
+  type?: "grid" | "expandable";
   schema?: FormSchemaItem[];
+  /** The values of a section stay on the level of the form instead of under its `name`. */
+  flatten?: boolean;
+  expanded?: boolean;
+  title?: string;
 }
 
 /** Puts the second option of each pair next to the first in one row, when both are in the schema. */

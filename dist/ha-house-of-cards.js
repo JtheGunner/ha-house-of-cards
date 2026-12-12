@@ -676,7 +676,22 @@ var Le = o`
 	editor_filter: "Filter-Regeln",
 	editor_filter_match: "Ein Gerät muss erfüllen",
 	filter_match_all: "Alle Regeln",
-	filter_match_any: "Mindestens eine Regel"
+	filter_match_any: "Mindestens eine Regel",
+	editor_section_general: "Allgemein",
+	editor_section_appearance: "Darstellung",
+	editor_section_format: "Format",
+	editor_section_behaviour: "Verhalten",
+	editor_format_abbreviate: "Abkürzen (12.5k)",
+	format_style_none: "Unverändert",
+	format_detected_number: "erkannt: Zahl",
+	format_detected_text: "erkannt: Text",
+	format_detected_date: "erkannt: Datum",
+	format_detected_unknown: "Typ nicht erkannt",
+	column_title: "Spalte",
+	column_add: "Spalte hinzufügen",
+	column_edit: "Bearbeiten",
+	column_delete: "Löschen",
+	column_back: "Zurück"
 }, N = {
 	device_not_found: "Device not found",
 	no_devices: "No devices",
@@ -795,7 +810,22 @@ var Le = o`
 	editor_filter: "Filter rules",
 	editor_filter_match: "A device has to match",
 	filter_match_all: "All rules",
-	filter_match_any: "At least one rule"
+	filter_match_any: "At least one rule",
+	editor_section_general: "General",
+	editor_section_appearance: "Appearance",
+	editor_section_format: "Format",
+	editor_section_behaviour: "Behaviour",
+	editor_format_abbreviate: "Abbreviate (12.5k)",
+	format_style_none: "Unchanged",
+	format_detected_number: "detected: number",
+	format_detected_text: "detected: text",
+	format_detected_date: "detected: date",
+	format_detected_unknown: "type not detected",
+	column_title: "Column",
+	column_add: "Add column",
+	column_edit: "Edit",
+	column_delete: "Delete",
+	column_back: "Back"
 }, ze = {
 	en: N,
 	de: Re
