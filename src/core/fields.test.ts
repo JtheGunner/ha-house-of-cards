@@ -3,11 +3,13 @@ import { fixtureHass, type FixtureEntity } from "../../test/fixtures/hass";
 import {
   accentColor,
   buildFieldViews,
+  detectColumnKind,
   discoverFieldOptions,
   parseField,
   type FieldSpec,
 } from "./fields";
 import { resolveDeviceEntities } from "./resolver";
+import type { HomeAssistant } from "./types";
 
 function entity(
   translationKey: string,
@@ -380,5 +382,58 @@ describe("discoverFieldOptions", () => {
       ["issues_open:url", "Offene Issues › Url"],
       ["stars", "Sterne"],
     ]);
+  });
+});
+
+describe("detectColumnKind", () => {
+  const twoDevices = (a: string, b: string, attributes: Record<string, unknown> = {}) =>
+    fixtureHass({
+      devices: [
+        { id: "a", name: "a" },
+        { id: "b", name: "b" },
+      ],
+      entities: [
+        { platform: "x", deviceId: "a", translationKey: "s", state: a, attributes },
+        { platform: "x", deviceId: "b", translationKey: "s", state: b, attributes },
+      ],
+    });
+  const kind = (hass: HomeAssistant, attribute?: string) =>
+    detectColumnKind(hass, ["a", "b"], "s", attribute);
+
+  it("takes the first device that has a value", () => {
+    expect(kind(twoDevices("unavailable", "12"))).toBe("number");
+    expect(kind(twoDevices("2026-12-01", "x"))).toBe("date");
+    expect(kind(twoDevices("passing", "1"))).toBe("text");
+  });
+
+  it("looks at the attribute", () => {
+    expect(kind(twoDevices("x", "x", { n: 3 }), "n")).toBe("number");
+    expect(kind(twoDevices("x", "x"), "n")).toBeUndefined();
+  });
+
+  it("treats an attribute that is neither text nor number as text", () => {
+    expect(kind(twoDevices("x", "x", { flag: true }), "flag")).toBe("text");
+    expect(kind(twoDevices("x", "x", { items: [1, 2] }), "items")).toBe("text");
+  });
+
+  it("skips an empty attribute and ignores what the sensor declares for it", () => {
+    const hass = twoDevices("1", "1", { n: null, blank: " ", unit_of_measurement: "d" });
+    expect(kind(hass, "n")).toBeUndefined();
+    expect(kind(hass, "blank")).toBeUndefined();
+  });
+
+  it("falls back to what the sensor declares", () => {
+    const missing = (attributes: Record<string, unknown>) =>
+      kind(twoDevices("unavailable", "unknown", attributes));
+    expect(missing({ device_class: "timestamp" })).toBe("date");
+    expect(missing({ device_class: "date" })).toBe("date");
+    expect(missing({ unit_of_measurement: "d" })).toBe("number");
+    expect(missing({ state_class: "measurement" })).toBe("number");
+    expect(missing({})).toBeUndefined();
+  });
+
+  it("is unknown when no device has the sensor", () => {
+    expect(detectColumnKind(twoDevices("1", "2"), ["a", "b"], "nope")).toBeUndefined();
+    expect(detectColumnKind(twoDevices("1", "2"), [], "s")).toBeUndefined();
   });
 });

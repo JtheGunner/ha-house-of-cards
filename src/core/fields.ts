@@ -10,9 +10,10 @@ import {
   type ColumnFormat,
   type FormatConfig,
   type Trend,
+  type ValueKind,
 } from "./format";
 import { t, type LocaleKey } from "./i18n";
-import type { ResolvedEntities } from "./resolver";
+import { resolveDeviceEntities, type ResolvedEntities } from "./resolver";
 import type { HassEntityState, HomeAssistant } from "./types";
 
 /** One value to show: a sensor, or one attribute of a sensor (`key:attribute`). */
@@ -346,4 +347,35 @@ export function discoverFieldOptions(hass: HomeAssistant, deviceId: string): Fie
     const right = b.value.split(":")[0] ?? "";
     return left === right ? a.value.localeCompare(b.value) : left.localeCompare(right);
   });
+}
+
+/** What a sensor without a value says about its own type. */
+function declaredKind({ attributes }: HassEntityState): ValueKind | undefined {
+  const deviceClass = attributes["device_class"];
+  if (deviceClass === "timestamp" || deviceClass === "date") return "date";
+  return attributes["unit_of_measurement"] || attributes["state_class"] ? "number" : undefined;
+}
+
+/**
+ * The data type of a column: that of the first device with a value. Without any value a state
+ * takes what its sensor declares, while an attribute stays unknown.
+ */
+export function detectColumnKind(
+  hass: HomeAssistant,
+  deviceIds: string[],
+  key: string,
+  attribute?: string,
+): ValueKind | undefined {
+  const withoutValue: HassEntityState[] = [];
+  for (const deviceId of deviceIds) {
+    const stateObj = resolveDeviceEntities(hass, deviceId)[key];
+    if (!stateObj) continue;
+    const raw = attribute ? stateObj.attributes[attribute] : stateObj.state;
+    if (raw === undefined || raw === null || (typeof raw === "string" && isMissing(raw.trim()))) {
+      withoutValue.push(stateObj);
+      continue;
+    }
+    return typeof raw === "number" || typeof raw === "string" ? valueKind(raw) : "text";
+  }
+  return attribute ? undefined : withoutValue.map(declaredKind).find(Boolean);
 }
