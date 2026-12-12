@@ -6,7 +6,7 @@ import {
   parseColumnFormat,
   parseNumber,
   trend,
-  type ColumnFormat,
+  type FormatConfig,
   type Trend,
 } from "./format";
 import { t, type LocaleKey } from "./i18n";
@@ -27,7 +27,7 @@ export interface FieldSpec {
   /** Colour of the column title in tables: a colour name or any CSS colour. */
   title_color?: string;
   /** How the value is written: number decimals, grouping and unit, plain text, or a date style. */
-  format?: ColumnFormat;
+  format?: FormatConfig;
   /** Action when a cell of this column is tapped. */
   tap_action?: CardAction;
   /** Action when a cell of this column is held. */

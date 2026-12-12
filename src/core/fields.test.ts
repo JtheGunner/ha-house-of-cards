@@ -236,7 +236,7 @@ describe("buildFieldViews with a column format", () => {
       [entity("x", "ok", { n: 1500.456 })],
       [{ key: "x", attribute: "n", format: number(2) as FieldSpec["format"] }],
     );
-    expect(view?.value).toBe("1500.46");
+    expect(view?.value).toBe("1'500.46");
     expect(view?.raw).toBe(1500.456);
   });
 
