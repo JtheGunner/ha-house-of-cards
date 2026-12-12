@@ -17,7 +17,10 @@
 - A column without `format` renders exactly as before.
 - The one visible change: format `number` without `grouping` uses `'`.
 - UI labels exist in `en` and `de`.
-- Every task ends green: `npm test`, `npm run typecheck`, `npm run lint`, `npx prettier --check .`
+- Every task ends green: `npm test`, `npm run typecheck`, `npm run lint`,
+  `npx prettier --check src docs`.
+- `dist/` is committed and CI fails if it is stale: every commit that changes shipped code runs
+  `npm run build` first and includes `dist/`.
 
 ## Review Focus
 
@@ -149,7 +152,7 @@ assertion moves to `grouping: false`.
       `useGrouping: true` and swap the `group` parts. "Unchanged" without `decimals` uses
       `maximumFractionDigits: 20`. `valueKind` and the date branch share one ISO test.
 - [ ] **Step 4: Run the same command** — expected: PASS
-- [ ] **Step 5: Commit** `feat: add text separator, abbreviation and unchanged adjustments to column formats`
+- [ ] **Step 5: Build and commit** (with `dist/`) `feat: add text separator, abbreviation and unchanged adjustments to column formats`
 
 ---
 
@@ -196,7 +199,7 @@ it("ignores a unit for a date left unchanged", () => {
 - [ ] **Step 2: Run `npx vitest run src/core/fields.test.ts`** — expected: FAIL
 - [ ] **Step 3: Implement** the unit rule in `buildFieldViews`
 - [ ] **Step 4: Run** `npm test && npm run typecheck` — expected: PASS
-- [ ] **Step 5: Commit** `feat: apply unit and unchanged adjustments to column values`
+- [ ] **Step 5: Build and commit** (with `dist/`) `feat: apply unit and unchanged adjustments to column values`
 
 ---
 
@@ -261,7 +264,7 @@ describe("detectColumnKind", () => {
 - [ ] **Step 2: Run `npx vitest run src/core/fields.test.ts`** — expected: FAIL
 - [ ] **Step 3: Implement** with `resolveDeviceEntities` per device
 - [ ] **Step 4: Run the same command** — expected: PASS
-- [ ] **Step 5: Commit** `feat: detect the data type of a column`
+- [ ] **Step 5: Build and commit** (with `dist/`) `feat: detect the data type of a column`
 
 ---
 
@@ -415,7 +418,7 @@ it("groups the fields into four sections", () => {
 - [ ] **Step 2: Run `npx vitest run src/core/column-form.test.ts`** — expected: FAIL
 - [ ] **Step 3: Implement** the three functions and add the labels
 - [ ] **Step 4: Run** `npm test && npm run typecheck` — expected: PASS
-- [ ] **Step 5: Commit** `feat: add column form data and schema`
+- [ ] **Step 5: Build and commit** (with `dist/`) `feat: add column form data and schema`
 
 ---
 
@@ -537,7 +540,7 @@ describe("hoc-devices-card-editor columns", () => {
 - [ ] **Step 2: Run `npx vitest run src/cards/generic/devices/editor.test.ts`** — expected: FAIL
 - [ ] **Step 3: Implement** the element, wire it into the devices editor, remove the old code
 - [ ] **Step 4: Run** `npm test && npm run typecheck && npm run lint && npm run build` — expected: PASS
-- [ ] **Step 5: Commit** `feat: edit devices card columns in a sectioned sub-view`
+- [ ] **Step 5: Build and commit** (with `dist/`) `feat: edit devices card columns in a sectioned sub-view`
 
 ---
 
@@ -551,5 +554,5 @@ describe("hoc-devices-card-editor columns", () => {
 - [ ] **Step 2: Changelog** under `[Unreleased]`: "Added" for abbreviation, free separator and
       adjustments without `type`; "Changed" for the column view and, explicitly, that number columns
       without `grouping` now show `'`.
-- [ ] **Step 3: Run** `npm test && npx prettier --check .` — expected: PASS
+- [ ] **Step 3: Run** `npm test && npx prettier --check src docs` — expected: PASS
 - [ ] **Step 4: Commit** `docs: describe the column view and the new format options`
