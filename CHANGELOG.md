@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `hoc-devices-card`: `abbreviate: true` in a `number` format writes values of 1000 and more as `12.5k`.
+- `hoc-devices-card`: `grouping` accepts any text as the thousands separator, besides `true` and `false`.
+- `hoc-devices-card`: a `format` without `type` adjusts a value that otherwise stays as it is, with `decimals`, `grouping`, `unit` or `style`. With `decimals` or `grouping`, a number is written in full instead of being abbreviated.
+- `hoc-devices-card`: `unit` also applies to the `text` format.
+
+### Changed
+
+- `hoc-devices-card`: number columns (`type: number`) without `grouping` now separate thousands with `'` (`12'500`). Set `grouping: false` for no separator, or `true` for the separator of your Home Assistant language.
+- `hoc-devices-card`: the visual editor opens a column in its own view, grouped into General, Appearance, Format and Behaviour, instead of a dialog. The format options follow the chosen or detected type of the values.
+
 ## [0.6.0] - 2026-12-05
 
 ### Changed
