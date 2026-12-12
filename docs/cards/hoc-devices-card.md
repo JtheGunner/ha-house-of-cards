@@ -79,7 +79,7 @@ Default columns:
 
 ### Visual editor
 
-The **Columns** list of the card editor has a row per column, titled with its `name` or else its sensor. Drag the handle to reorder, use the buttons to edit or delete, and **Add column** to append one. The list is empty while the card shows the default columns; adding a column replaces them.
+The **Columns** list of the card editor has a row per column, titled with its `name`, or else the sensor's entity name as Home Assistant shows it. Drag the handle to reorder, use the buttons to edit or delete, and **Add column** to append one. The list is empty while the card shows the default columns; adding a column replaces them.
 
 A column opens in its own view, in place of the other card options. Changes apply at once, and saving or cancelling the card editor covers them. A new column is added as soon as it has a sensor.
 
@@ -99,7 +99,7 @@ The **Format** section only shows the options that fit the type of the values. T
 | Date         | Date style                                                                                              |
 | Not detected | Unit                                                                                                    |
 
-Choosing another format removes the options it does not have. Options without a field, such as `trend`, are kept.
+Choosing another format removes the format options the new one does not have. What has no field in the editor is kept: column keys such as `trend`, and keys inside `format` that the editor does not know, also when the format changes.
 
 ## Formats
 
@@ -107,18 +107,18 @@ Choosing another format removes the options it does not have. Options without a 
 
 | `type`   | Options                                      | What it does                                                                                                                                                                                       |
 | -------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `number` | `decimals`, `grouping`, `abbreviate`, `unit` | Writes a number in your Home Assistant language with a fixed count of decimals and `'` between thousands.                                                                                          |
+| `number` | `decimals`, `grouping`, `abbreviate`, `unit` | Writes a number with the decimal sign of your Home Assistant language, by default without decimals and with `'` between thousands. `abbreviate` changes both.                                      |
 | `text`   | `unit`                                       | Shows the value as plain text: a number is written in full without `k`, and a non-numeric state is the raw state, not its translated label. A `text` column is left-aligned unless `align` is set. |
 | `date`   | `style`                                      | Writes an ISO date or timestamp in your Home Assistant language.                                                                                                                                   |
 | none     | `decimals`, `grouping`, `unit`, `style`      | Keeps the value as it is, apart from what the options change, see [Without a type](#without-a-type).                                                                                               |
 
-| Option       | Description                                                                                                                                                                                    |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `decimals`   | 0 to 10. The `number` format uses `0` by default.                                                                                                                                              |
-| `grouping`   | Thousands separator: any text, `true` for the separator of your Home Assistant language, or `false` or `""` for none. The `number` format uses `'` by default.                                 |
-| `abbreviate` | `true` writes values of 1000 and more, negative ones too, as `12.5k`: at most one decimal, or exactly `decimals`, and no thousands separator. Smaller values are written out. Default `false`. |
-| `unit`       | Replaces the entity's unit.                                                                                                                                                                    |
-| `style`      | `short` (the default of the `date` format), `long` with the time, or `relative`, such as "3 days ago".                                                                                         |
+| Option       | Description                                                                                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `decimals`   | 0 to 10. The `number` format uses `0` by default, unless `abbreviate` is on.                                                                                                                                                          |
+| `grouping`   | Thousands separator: any text, `true` for the separator of your Home Assistant language, or `false` or `""` for none. The `number` format uses `'` by default.                                                                        |
+| `abbreviate` | `true` writes values of 1000 and more, negative ones too, as `12.5k`: at most one decimal, or exactly `decimals`, and no thousands separator. Smaller values are written in full, without `decimals` also unrounded. Default `false`. |
+| `unit`       | Replaces the entity's unit.                                                                                                                                                                                                           |
+| `style`      | `short` (the default of the `date` format), `long` with the time, or `relative`, such as "3 days ago".                                                                                                                                |
 
 A value that does not fit the format (text under `number`, `unknown`, `unavailable` or an invalid date) is shown as it would be without a format.
 
@@ -130,7 +130,7 @@ columns:
     format:
       type: number
       abbreviate: true # 12500 shows as 12.5k
-  - key: latest_release:downloads
+  - key: latest_release:downloads # placeholder: use an attribute of your sensor
     format:
       type: number
       grouping: " " # 12 500 instead of 12'500
