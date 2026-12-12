@@ -1,6 +1,6 @@
 # Devices card
 
-<!-- drift: src/cards/generic/devices/card.ts, src/core/format.ts, src/core/presets.ts, src/core/status.ts, src/core/link.ts, src/core/fields.ts, src/core/actions.ts, src/cards/generic/devices/layout.ts, src/cards/generic/devices/stacked.ts, src/core/parts/compact.ts, src/core/parts/field-tile.ts -->
+<!-- drift: src/cards/generic/devices/card.ts, src/core/format.ts, src/core/presets.ts, src/core/status.ts, src/core/link.ts, src/core/fields.ts, src/core/actions.ts, src/cards/generic/devices/columns.ts, src/core/column-form.ts, src/cards/generic/devices/layout.ts, src/cards/generic/devices/stacked.ts, src/core/parts/compact.ts, src/core/parts/field-tile.ts -->
 
 Several devices as a sortable table. List the devices of one integration, or pick any devices. GitHub Pulse (repositories) and YouTrack (projects) come with ready-made columns and status.
 
@@ -77,15 +77,48 @@ Default columns:
 | YouTrack      | open, overdue and critical issues                              |
 | anything else | the first four sensors of the first device                     |
 
+### Visual editor
+
+The **Columns** list of the card editor has a row per column, titled with its `name`, or else the sensor's entity name as Home Assistant shows it. Drag the handle to reorder, use the buttons to edit or delete, and **Add column** to append one. The list is empty while the card shows the default columns; adding a column replaces them.
+
+A column opens in its own view, in place of the other card options. Changes apply at once, and saving or cancelling the card editor covers them. A new column is added as soon as it has a sensor.
+
+| Section    | Options                               | Initially |
+| ---------- | ------------------------------------- | --------- |
+| General    | Sensor, name                          | open      |
+| Appearance | Icon, colour, title colour, alignment | closed    |
+| Format     | Format and its options                | open      |
+| Behaviour  | Tap action, hold action               | closed    |
+
+The **Format** section only shows the options that fit the type of the values. That is the chosen format, or with **As is** (no `type`) the type detected from the listed devices, which is named below the field.
+
+| Type         | Options                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------- |
+| Number       | Decimals, abbreviate (format **Number** only), thousands separator (hidden while abbreviating) and unit |
+| Text         | Unit                                                                                                    |
+| Date         | Date style                                                                                              |
+| Not detected | Unit                                                                                                    |
+
+Choosing another format removes the format options the new one does not have. What has no field in the editor is kept: column keys such as `trend`, and keys inside `format` that the editor does not know, also when the format changes.
+
 ## Formats
 
 `format` on a column sets how its values are written. Sorting always uses the underlying value, never the formatted text.
 
-| `type`   | Options                                                                                                                    | What it does                                                                                                                                                                                       |
-| -------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `number` | `decimals` (0 to 10, default `0`), `grouping` (thousands separators, default `false`), `unit` (replaces the entity's unit) | Writes a number with a fixed count of decimals in your Home Assistant language, instead of abbreviating thousands as `k`.                                                                          |
-| `text`   | none                                                                                                                       | Shows the value as plain text: a number is written in full without `k`, and a non-numeric state is the raw state, not its translated label. A `text` column is left-aligned unless `align` is set. |
-| `date`   | `style`: `short` (default), `long` or `relative`                                                                           | Writes an ISO date or timestamp in your Home Assistant language: a short date, a long date with time, or a relative time such as "3 days ago".                                                     |
+| `type`   | Options                                      | What it does                                                                                                                                                                                       |
+| -------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `number` | `decimals`, `grouping`, `abbreviate`, `unit` | Writes a number with the decimal sign of your Home Assistant language, by default without decimals and with `'` between thousands. `abbreviate` changes both.                                      |
+| `text`   | `unit`                                       | Shows the value as plain text: a number is written in full without `k`, and a non-numeric state is the raw state, not its translated label. A `text` column is left-aligned unless `align` is set. |
+| `date`   | `style`                                      | Writes an ISO date or timestamp in your Home Assistant language.                                                                                                                                   |
+| none     | `decimals`, `grouping`, `unit`, `style`      | Keeps the value as it is, apart from what the options change, see [Without a type](#without-a-type).                                                                                               |
+
+| Option       | Description                                                                                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `decimals`   | 0 to 10. The `number` format uses `0` by default, unless `abbreviate` is on.                                                                                                                                                          |
+| `grouping`   | Thousands separator: any text, `true` for the separator of your Home Assistant language, or `false` or `""` for none. The `number` format uses `'` by default.                                                                        |
+| `abbreviate` | `true` writes values of 1000 and more, negative ones too, as `12.5k`: at most one decimal, or exactly `decimals`, and no thousands separator. Smaller values are written in full, without `decimals` also unrounded. Default `false`. |
+| `unit`       | Replaces the entity's unit.                                                                                                                                                                                                           |
+| `style`      | `short` (the default of the `date` format), `long` with the time, or `relative`, such as "3 days ago".                                                                                                                                |
 
 A value that does not fit the format (text under `number`, `unknown`, `unavailable` or an invalid date) is shown as it would be without a format.
 
@@ -96,20 +129,36 @@ columns:
   - key: stars
     format:
       type: number
-      grouping: true
+      abbreviate: true # 12500 shows as 12.5k
+  - key: latest_release:downloads # placeholder: use an attribute of your sensor
+    format:
+      type: number
+      grouping: " " # 12 500 instead of 12'500
   - key: commits_this_month
     format:
       type: number
       decimals: 1
       unit: commits
-  - key: top_language
+  - key: days_since_last_commit
     format:
       type: text
+      unit: days
+  - key: forks
+    format: # no type
+      grouping: true
   - key: last_seen # placeholder: use a timestamp sensor of your device
     format:
       type: date
       style: relative
 ```
+
+### Without a type
+
+A `format` without `type` adjusts a value without changing what it is:
+
+- With `decimals` or `grouping`, a number is written in full instead of being abbreviated as `k`. Without `decimals` it is not rounded, and without `grouping` it has no thousands separator. With neither option it stays as it is.
+- `style` applies to dates only.
+- `unit` applies to every value except a date.
 
 ## Cell actions
 
@@ -143,7 +192,7 @@ columns:
             device: "{{ device_id }}"
 ```
 
-In the visual editor each column offers its format and a choice for the tap and for the hold action: the default (a tap opens the more-info popup, a hold does nothing), `none`, `more-info`, or a custom popup (`fire-dom-event`). Choosing the custom popup only stores `action: fire-dom-event`; write its `browser_mod` details in YAML. Details already in YAML stay untouched when you edit other options.
+In the visual editor the **Behaviour** section of a column offers a choice for the tap and for the hold action: the default (a tap opens the more-info popup, a hold does nothing), `none`, `more-info`, or a custom popup (`fire-dom-event`). Choosing the custom popup only stores `action: fire-dom-event`; write its `browser_mod` details in YAML. Details already in YAML stay untouched when you edit other options.
 
 ## Actions
 

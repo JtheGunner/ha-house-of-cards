@@ -52,37 +52,90 @@ export function relativeTime(iso: string, now: Date, language: string): string {
   return formatter.format(seconds, "second");
 }
 
-export type ColumnFormat =
-  | { type: "number"; decimals?: number; grouping?: boolean; unit?: string }
-  | { type: "text" }
-  | { type: "date"; style?: "short" | "long" | "relative" };
+export type DateStyle = "short" | "long" | "relative";
 
-const DATE_STYLES = ["short", "long", "relative"] as const;
+/** A column's `format` as written in the config. */
+export interface FormatConfig {
+  type?: "number" | "text" | "date";
+  decimals?: number;
+  grouping?: boolean | string;
+  abbreviate?: boolean;
+  unit?: string;
+  style?: DateStyle;
+}
+
+/** A parsed `format`; `auto` is a format without `type`: the value stays as it is, adjusted. */
+export type ColumnFormat =
+  | {
+      type: "number";
+      decimals?: number;
+      grouping: boolean | string;
+      abbreviate?: true;
+      unit?: string;
+    }
+  | { type: "text"; unit?: string }
+  | { type: "date"; style: DateStyle }
+  | {
+      type: "auto";
+      decimals?: number;
+      grouping?: boolean | string;
+      unit?: string;
+      style?: DateStyle;
+    };
+
+export type ValueKind = "number" | "text" | "date";
+
+export const DEFAULT_SEPARATOR = "'";
+
+export const DATE_STYLES = ["short", "long", "relative"] as const;
 const MAX_DECIMALS = 10;
+/** Enough fraction digits to write a number without rounding it. */
+const UNROUNDED_DIGITS = 20;
+
+function parseDecimals(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  return Math.min(MAX_DECIMALS, Math.max(0, Math.round(value)));
+}
+
+/** An empty separator means the same as `false`: no grouping. */
+function parseGrouping(value: unknown): boolean | string | undefined {
+  if (value === "") return false;
+  return typeof value === "boolean" || typeof value === "string" ? value : undefined;
+}
 
 /** Reads an untrusted `format` option; anything malformed gives `undefined`. */
 export function parseColumnFormat(value: unknown): ColumnFormat | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
   const raw = value as Record<string, unknown>;
+  const decimals = parseDecimals(raw.decimals);
+  const grouping = parseGrouping(raw.grouping);
+  const unit = typeof raw.unit === "string" && raw.unit !== "" ? raw.unit : undefined;
+  const style = DATE_STYLES.find((candidate) => candidate === raw.style);
   switch (raw.type) {
     case "text":
-      return { type: "text" };
-    case "date": {
-      const style = DATE_STYLES.find((candidate) => candidate === raw.style);
+      return { type: "text", ...(unit && { unit }) };
+    case "date":
       return { type: "date", style: style ?? "short" };
-    }
     case "number": {
-      const decimals =
-        typeof raw.decimals === "number" && Number.isFinite(raw.decimals)
-          ? Math.min(MAX_DECIMALS, Math.max(0, Math.round(raw.decimals)))
-          : 0;
-      const format: ColumnFormat = {
+      const abbreviate = raw.abbreviate === true;
+      // An abbreviated number has its own rounding, so it gets no default.
+      const fixed = decimals ?? (abbreviate ? undefined : 0);
+      return {
         type: "number",
-        decimals,
-        grouping: raw.grouping === true,
+        ...(fixed !== undefined && { decimals: fixed }),
+        grouping: grouping ?? DEFAULT_SEPARATOR,
+        ...(abbreviate && { abbreviate }),
+        ...(unit && { unit }),
       };
-      if (typeof raw.unit === "string" && raw.unit !== "") format.unit = raw.unit;
-      return format;
+    }
+    case undefined: {
+      const adjustments = {
+        ...(decimals !== undefined && { decimals }),
+        ...(grouping !== undefined && { grouping }),
+        ...(unit && { unit }),
+        ...(style && { style }),
+      };
+      return Object.keys(adjustments).length > 0 ? { type: "auto", ...adjustments } : undefined;
     }
     default:
       return undefined;
@@ -92,6 +145,91 @@ export function parseColumnFormat(value: unknown): ColumnFormat | undefined {
 /** An ISO-8601 date or timestamp; `Date.parse` alone also accepts text such as "Release 1". */
 const ISO_DATE =
   /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+
+function finiteNumber(raw: number | string): number | null {
+  const value = typeof raw === "number" ? raw : parseNumber(raw);
+  return value !== null && Number.isFinite(value) ? value : null;
+}
+
+/** What a value is, as far as formatting is concerned. */
+export function valueKind(raw: number | string): ValueKind {
+  if (typeof raw === "number" || parseNumber(raw) !== null) return "number";
+  return ISO_DATE.test(raw) && !Number.isNaN(Date.parse(raw)) ? "date" : "text";
+}
+
+/** `grouping`: a separator text, `true` for the language's own, `false` for none. */
+function writeNumber(
+  value: number,
+  language: string,
+  minimumFractionDigits: number,
+  maximumFractionDigits: number,
+  grouping: boolean | string,
+): string {
+  const formatter = new Intl.NumberFormat(language, {
+    minimumFractionDigits,
+    maximumFractionDigits,
+    useGrouping: grouping !== false,
+  });
+  if (typeof grouping !== "string") return formatter.format(value);
+  return formatter
+    .formatToParts(value)
+    .map((part) => (part.type === "group" ? grouping : part.value))
+    .join("");
+}
+
+function formatNumber(
+  format: Extract<ColumnFormat, { type: "number" }>,
+  value: number,
+  language: string,
+): string {
+  const { decimals, grouping, abbreviate } = format;
+  if (abbreviate && Math.abs(value) >= 1000) {
+    return `${writeNumber(value / 1000, language, decimals ?? 0, decimals ?? 1, false)}k`;
+  }
+  return writeNumber(value, language, decimals ?? 0, decimals ?? UNROUNDED_DIGITS, grouping);
+}
+
+function formatDate(
+  raw: number | string,
+  style: DateStyle,
+  language: string,
+  now?: Date,
+): string | undefined {
+  if (typeof raw !== "string" || valueKind(raw) !== "date") return undefined;
+  switch (style) {
+    case "relative":
+      return relativeTime(raw, now ?? new Date(), language);
+    case "long":
+      return new Intl.DateTimeFormat(language, {
+        dateStyle: "long",
+        timeStyle: "short",
+      }).format(Date.parse(raw));
+    default:
+      return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(Date.parse(raw));
+  }
+}
+
+/** A format without `type`: only the values it has an option for are rewritten. */
+function formatAdjusted(
+  format: Extract<ColumnFormat, { type: "auto" }>,
+  raw: number | string,
+  language: string,
+  now?: Date,
+): string | undefined {
+  const value = finiteNumber(raw);
+  if (value === null) {
+    return format.style && formatDate(raw, format.style, language, now);
+  }
+  const { decimals, grouping } = format;
+  if (decimals === undefined && grouping === undefined) return undefined;
+  return writeNumber(
+    value,
+    language,
+    decimals ?? 0,
+    decimals ?? UNROUNDED_DIGITS,
+    grouping ?? false,
+  );
+}
 
 /** The formatted text, or `undefined` when the value does not fit the format. */
 export function formatValue(
@@ -104,33 +242,13 @@ export function formatValue(
     case "text":
       return String(raw);
     case "number": {
-      const value = typeof raw === "number" ? raw : parseNumber(raw);
-      if (value === null || !Number.isFinite(value)) return undefined;
-      const decimals = format.decimals ?? 0;
-      return new Intl.NumberFormat(language, {
-        minimumFractionDigits: decimals,
-        maximumFractionDigits: decimals,
-        useGrouping: format.grouping ?? false,
-      }).format(value);
+      const value = finiteNumber(raw);
+      return value === null ? undefined : formatNumber(format, value, language);
     }
-    case "date": {
-      if (typeof raw !== "string" || parseNumber(raw) !== null || !ISO_DATE.test(raw)) {
-        return undefined;
-      }
-      const time = Date.parse(raw);
-      if (Number.isNaN(time)) return undefined;
-      switch (format.style ?? "short") {
-        case "relative":
-          return relativeTime(raw, now ?? new Date(), language);
-        case "long":
-          return new Intl.DateTimeFormat(language, {
-            dateStyle: "long",
-            timeStyle: "short",
-          }).format(time);
-        default:
-          return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(time);
-      }
-    }
+    case "date":
+      return formatDate(raw, format.style, language, now);
+    case "auto":
+      return formatAdjusted(format, raw, language, now);
   }
 }
 

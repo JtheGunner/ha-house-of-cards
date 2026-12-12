@@ -3,11 +3,13 @@ import { fixtureHass, type FixtureEntity } from "../../test/fixtures/hass";
 import {
   accentColor,
   buildFieldViews,
+  detectColumnKind,
   discoverFieldOptions,
   parseField,
   type FieldSpec,
 } from "./fields";
 import { resolveDeviceEntities } from "./resolver";
+import type { HomeAssistant } from "./types";
 
 function entity(
   translationKey: string,
@@ -236,7 +238,7 @@ describe("buildFieldViews with a column format", () => {
       [entity("x", "ok", { n: 1500.456 })],
       [{ key: "x", attribute: "n", format: number(2) as FieldSpec["format"] }],
     );
-    expect(view?.value).toBe("1500.46");
+    expect(view?.value).toBe("1'500.46");
     expect(view?.raw).toBe(1500.456);
   });
 
@@ -306,6 +308,32 @@ describe("buildFieldViews with a column format", () => {
     expect(view?.value).toBe("1.2k");
     expect(view).not.toHaveProperty("textual");
   });
+
+  it("keeps the abbreviation when unchanged only sets a unit", () => {
+    const [view] = views([entity("stars", "12500")], [{ key: "stars", format: { unit: "x" } }]);
+    expect(view).toMatchObject({ value: "12.5k", unit: "x" });
+  });
+
+  it("writes the number in full once unchanged sets a separator", () => {
+    const [view] = views([entity("stars", "12500")], [{ key: "stars", format: { grouping: "'" } }]);
+    expect(view?.value).toBe("12'500");
+  });
+
+  it("overrides the unit of a text format", () => {
+    const [view] = views(
+      [entity("stars", "7", { unit_of_measurement: "d" })],
+      [{ key: "stars", format: { type: "text", unit: "days" } }],
+    );
+    expect(view?.unit).toBe("days");
+  });
+
+  it("ignores a unit for a date left unchanged", () => {
+    const [view] = views(
+      [entity("latest_release", "2026-12-01")],
+      [{ key: "latest_release", format: { unit: "x" } }],
+    );
+    expect(view?.unit).toBeUndefined();
+  });
 });
 
 describe("accentColor", () => {
@@ -354,5 +382,74 @@ describe("discoverFieldOptions", () => {
       ["issues_open:url", "Offene Issues › Url"],
       ["stars", "Sterne"],
     ]);
+  });
+});
+
+describe("detectColumnKind", () => {
+  const twoDevices = (
+    a: string,
+    b: string,
+    attributes: Record<string, unknown> = {},
+    attributesB = attributes,
+  ) =>
+    fixtureHass({
+      devices: [
+        { id: "a", name: "a" },
+        { id: "b", name: "b" },
+      ],
+      entities: [
+        { platform: "x", deviceId: "a", translationKey: "s", state: a, attributes },
+        { platform: "x", deviceId: "b", translationKey: "s", state: b, attributes: attributesB },
+      ],
+    });
+  const kind = (hass: HomeAssistant, attribute?: string) =>
+    detectColumnKind(hass, ["a", "b"], "s", attribute);
+
+  it("takes the first device that has a value", () => {
+    expect(kind(twoDevices("unavailable", "12"))).toBe("number");
+    expect(kind(twoDevices("2026-12-01", "x"))).toBe("date");
+    expect(kind(twoDevices("passing", "1"))).toBe("text");
+  });
+
+  it("looks at the attribute", () => {
+    expect(kind(twoDevices("x", "x", { n: 3 }), "n")).toBe("number");
+    expect(kind(twoDevices("x", "x"), "n")).toBeUndefined();
+  });
+
+  it("treats a boolean attribute as text and an array, shown as its length, as a number", () => {
+    expect(kind(twoDevices("x", "x", { flag: true }), "flag")).toBe("text");
+    expect(kind(twoDevices("x", "x", { items: ["a", "b"] }), "items")).toBe("number");
+  });
+
+  it("skips an object attribute, which the card does not render", () => {
+    const object = { o: { a: 1 } };
+    expect(kind(twoDevices("x", "x", object, { o: "2026-12-01" }), "o")).toBe("date");
+    expect(kind(twoDevices("x", "x", object), "o")).toBeUndefined();
+  });
+
+  it("skips an empty attribute and ignores what the sensor declares for it", () => {
+    const hass = twoDevices("1", "1", { n: null, blank: " ", unit_of_measurement: "d" });
+    expect(kind(hass, "n")).toBeUndefined();
+    expect(kind(hass, "blank")).toBeUndefined();
+  });
+
+  it("falls back to what the sensor declares", () => {
+    const missing = (attributes: Record<string, unknown>) =>
+      kind(twoDevices("unavailable", "unknown", attributes));
+    expect(missing({ device_class: "timestamp" })).toBe("date");
+    expect(missing({ device_class: "date" })).toBe("date");
+    expect(missing({ unit_of_measurement: "d" })).toBe("number");
+    expect(missing({ state_class: "measurement" })).toBe("number");
+    expect(missing({})).toBeUndefined();
+  });
+
+  it("asks the next device when the first one declares nothing", () => {
+    const hass = twoDevices("unavailable", "unknown", {}, { unit_of_measurement: "d" });
+    expect(kind(hass)).toBe("number");
+  });
+
+  it("is unknown when no device has the sensor", () => {
+    expect(detectColumnKind(twoDevices("1", "2"), ["a", "b"], "nope")).toBeUndefined();
+    expect(detectColumnKind(twoDevices("1", "2"), [], "s")).toBeUndefined();
   });
 });
