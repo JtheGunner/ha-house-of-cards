@@ -133,7 +133,8 @@ is intended and belongs in the changelog.
 
 ### Abbreviation (`abbreviate`, number format only)
 
-- Values of 1000 or more are divided by 1000 and get a `k`. Smaller values are written out.
+- Values with a magnitude of 1000 or more (also negative ones) are divided by 1000 and get a `k`.
+  Smaller values are written out.
 - Without `decimals`, at most one decimal is shown (`12.5k`, `13k`); with it, exactly that many.
 - The decimal sign follows the Home Assistant language. The separator is not applied.
 
