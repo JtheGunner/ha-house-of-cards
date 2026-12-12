@@ -33,12 +33,12 @@ format fields that apply to the column's data type. The thousands separator beco
 
 ## Approaches
 
-| Approach | Trade-off | Decision |
-| --- | --- | --- |
-| Own sub-view inside the card editor, built on `ha-form` | Full control; the column list has to be rebuilt | **Chosen** |
-| Each column as an expandable panel directly in the card editor | No view change; the editor gets long and deeply nested | Rejected |
-| Keep the object selector dialog and only reorder or prefix labels | Cheap; cannot hide or group fields | Rejected |
-| Own modal on top of the card editor dialog | Looks like today; fragile across Home Assistant versions | Rejected |
+| Approach                                                          | Trade-off                                                | Decision   |
+| ----------------------------------------------------------------- | -------------------------------------------------------- | ---------- |
+| Own sub-view inside the card editor, built on `ha-form`           | Full control; the column list has to be rebuilt          | **Chosen** |
+| Each column as an expandable panel directly in the card editor    | No view change; the editor gets long and deeply nested   | Rejected   |
+| Keep the object selector dialog and only reorder or prefix labels | Cheap; cannot hide or group fields                       | Rejected   |
+| Own modal on top of the card editor dialog                        | Looks like today; fragile across Home Assistant versions | Rejected   |
 
 ## Editor behaviour
 
@@ -59,23 +59,23 @@ editor's own save and cancel apply to everything.
 
 A new column is added to the config once it has a sensor. Going back without one discards it.
 
-| Section (de / en) | Fields | Initially |
-| --- | --- | --- |
-| Allgemein / General | sensor, name | expanded |
+| Section (de / en)        | Fields                                | Initially |
+| ------------------------ | ------------------------------------- | --------- |
+| Allgemein / General      | sensor, name                          | expanded  |
 | Darstellung / Appearance | icon, colour, title colour, alignment | collapsed |
-| Format / Format | format and the fields below | expanded |
-| Verhalten / Behaviour | tap action, hold action | collapsed |
+| Format / Format          | format and the fields below           | expanded  |
+| Verhalten / Behaviour    | tap action, hold action               | collapsed |
 
 Sections are `ha-form` expandables with flattened data.
 
 ### Format fields
 
-| Value (chosen or detected) | Fields |
-| --- | --- |
-| number | decimals, abbreviate (only with format "number"), separator (hidden while abbreviating), unit |
-| text | unit |
-| date | date style |
-| unknown | unit |
+| Value (chosen or detected) | Fields                                                                                        |
+| -------------------------- | --------------------------------------------------------------------------------------------- |
+| number                     | decimals, abbreviate (only with format "number"), separator (hidden while abbreviating), unit |
+| text                       | unit                                                                                          |
+| date                       | date style                                                                                    |
+| unknown                    | unit                                                                                          |
 
 With the format "unchanged", the format field says what was detected, for example "erkannt: Zahl".
 
@@ -102,12 +102,12 @@ of measurement or a state class is a number, everything else is unknown.
 
 ```yaml
 format:
-  type: number        # optional: without it the format is "unchanged"
+  type: number # optional: without it the format is "unchanged"
   decimals: 2
-  grouping: "'"       # text, or true / false
+  grouping: "'" # text, or true / false
   abbreviate: false
   unit: CHF
-  style: long         # dates only
+  style: long # dates only
 ```
 
 A `format` without `type` but with at least one known option is valid and means "unchanged with
@@ -115,12 +115,12 @@ adjustments". An unknown `type` is ignored as a whole, as today.
 
 ### Separator (`grouping`)
 
-| `grouping` | format `number` | format "unchanged" |
-| --- | --- | --- |
-| absent | `'` | as today |
-| text | that text | that text |
-| `true` | separator of the Home Assistant language | separator of the Home Assistant language |
-| `false` or `""` | no separator | no separator |
+| `grouping`      | format `number`                          | format "unchanged"                       |
+| --------------- | ---------------------------------------- | ---------------------------------------- |
+| absent          | `'`                                      | as today                                 |
+| text            | that text                                | that text                                |
+| `true`          | separator of the Home Assistant language | separator of the Home Assistant language |
+| `false` or `""` | no separator                             | no separator                             |
 
 With a separator set, it is inserted from 1000 on, also in languages that by default start grouping
 at 10000.
@@ -140,27 +140,27 @@ is intended and belongs in the changelog.
 
 ### "Unchanged" with adjustments
 
-| Value | Effect |
-| --- | --- |
-| number, neither `decimals` nor `grouping` | written as today, including `12.5k` for sensors without unit |
-| number, `decimals` or `grouping` set | written in full, never with `k`; without `decimals` no rounding |
-| date | `style` applies if set, otherwise as today |
-| text | as today |
-| any but date | `unit`, if set, replaces the sensor's unit |
+| Value                                     | Effect                                                          |
+| ----------------------------------------- | --------------------------------------------------------------- |
+| number, neither `decimals` nor `grouping` | written as today, including `12.5k` for sensors without unit    |
+| number, `decimals` or `grouping` set      | written in full, never with `k`; without `decimals` no rounding |
+| date                                      | `style` applies if set, otherwise as today                      |
+| text                                      | as today                                                        |
+| any but date                              | `unit`, if set, replaces the sensor's unit                      |
 
 `unit` also applies to the format "text". A value that does not fit is shown as without a format, as
 today.
 
 ## Affected parts
 
-| Area | Change |
-| --- | --- |
-| `src/core/format.ts` | parse and apply the new options; share the type detection |
-| `src/core/fields.ts` | apply "unchanged with adjustments"; unit for text |
-| `src/core/editor.ts` | replace the object selector for columns, including the flatten / nest / match helpers it no longer needs |
-| `src/cards/generic/devices/editor.ts` | column list and sub-view (in their own file) |
-| `src/core/locales/de.ts`, `en.ts` | section names, new labels and hints |
-| `docs/cards/hoc-devices-card.md`, `CHANGELOG.md` | new options, new editor, the visible change |
+| Area                                             | Change                                                                                                   |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `src/core/format.ts`                             | parse and apply the new options; share the type detection                                                |
+| `src/core/fields.ts`                             | apply "unchanged with adjustments"; unit for text                                                        |
+| `src/core/editor.ts`                             | replace the object selector for columns, including the flatten / nest / match helpers it no longer needs |
+| `src/cards/generic/devices/editor.ts`            | column list and sub-view (in their own file)                                                             |
+| `src/core/locales/de.ts`, `en.ts`                | section names, new labels and hints                                                                      |
+| `docs/cards/hoc-devices-card.md`, `CHANGELOG.md` | new options, new editor, the visible change                                                              |
 
 ## Testing
 

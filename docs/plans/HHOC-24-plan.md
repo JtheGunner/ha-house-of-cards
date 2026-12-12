@@ -50,10 +50,22 @@ export interface FormatConfig {
   style?: DateStyle;
 }
 export type ColumnFormat =
-  | { type: "number"; decimals?: number; grouping: boolean | string; abbreviate?: true; unit?: string }
+  | {
+      type: "number";
+      decimals?: number;
+      grouping: boolean | string;
+      abbreviate?: true;
+      unit?: string;
+    }
   | { type: "text"; unit?: string }
   | { type: "date"; style: DateStyle }
-  | { type: "auto"; decimals?: number; grouping?: boolean | string; unit?: string; style?: DateStyle };
+  | {
+      type: "auto";
+      decimals?: number;
+      grouping?: boolean | string;
+      unit?: string;
+      style?: DateStyle;
+    };
 export type ValueKind = "number" | "text" | "date";
 export function valueKind(raw: number | string): ValueKind;
 export const DEFAULT_SEPARATOR = "'";
@@ -134,8 +146,8 @@ assertion moves to `grouping: false`.
 
 - [ ] **Step 2: Run `npx vitest run src/core/format.test.ts`** — expected: FAIL
 - [ ] **Step 3: Implement.** For a text separator use `Intl.NumberFormat#formatToParts` with
-  `useGrouping: true` and swap the `group` parts. "Unchanged" without `decimals` uses
-  `maximumFractionDigits: 20`. `valueKind` and the date branch share one ISO test.
+      `useGrouping: true` and swap the `group` parts. "Unchanged" without `decimals` uses
+      `maximumFractionDigits: 20`. `valueKind` and the date branch share one ISO test.
 - [ ] **Step 4: Run the same command** — expected: PASS
 - [ ] **Step 5: Commit** `feat: add text separator, abbreviation and unchanged adjustments to column formats`
 
@@ -213,7 +225,10 @@ attribute is `text`). Without any value, for a state only: device class `timesta
 describe("detectColumnKind", () => {
   const twoDevices = (a: string, b: string, attributes: Record<string, unknown> = {}) =>
     fixtureHass({
-      devices: [{ id: "a", name: "a" }, { id: "b", name: "b" }],
+      devices: [
+        { id: "a", name: "a" },
+        { id: "b", name: "b" },
+      ],
       entities: [
         { platform: "x", deviceId: "a", translationKey: "s", state: a, attributes },
         { platform: "x", deviceId: "b", translationKey: "s", state: b, attributes },
@@ -367,12 +382,21 @@ const fields = (data: ColumnForm, detected?: ValueKind) =>
 
 it("shows the format fields of the chosen or detected type", () => {
   expect(fields({ format_type: "none" }, "number")).toEqual([
-    "format_type", "format_decimals", "format_grouping", "format_unit",
+    "format_type",
+    "format_decimals",
+    "format_grouping",
+    "format_unit",
   ]);
   expect(fields({ format_type: "number" })).toEqual([
-    "format_type", "format_decimals", "format_abbreviate", "format_grouping", "format_unit",
+    "format_type",
+    "format_decimals",
+    "format_abbreviate",
+    "format_grouping",
+    "format_unit",
   ]);
-  expect(fields({ format_type: "number", format_abbreviate: true })).not.toContain("format_grouping");
+  expect(fields({ format_type: "number", format_abbreviate: true })).not.toContain(
+    "format_grouping",
+  );
   expect(fields({ format_type: "none" }, "date")).toEqual(["format_type", "format_style"]);
   expect(fields({ format_type: "text" }, "date")).toEqual(["format_type", "format_unit"]);
   expect(fields({ format_type: "none" })).toEqual(["format_type", "format_unit"]);
@@ -380,7 +404,10 @@ it("shows the format fields of the chosen or detected type", () => {
 
 it("groups the fields into four sections", () => {
   expect(columnSchema(undefined, [], {}, undefined).map((s) => s.name)).toEqual([
-    "section_general", "section_appearance", "section_format", "section_behaviour",
+    "section_general",
+    "section_appearance",
+    "section_format",
+    "section_behaviour",
   ]);
 });
 ```
@@ -406,6 +433,7 @@ it("groups the fields into four sections", () => {
 ```
 
 Behaviour:
+
 - List: one `.column` per entry inside `ha-sortable` (`draggable-selector=".column"`,
   `handle-selector=".handle"`, `item-moved` with `{ oldIndex, newIndex }`). Label: `name`, else the
   option label of its sensor, else the key. Buttons carry `data-action` `edit`, `delete`, `add`,
@@ -422,8 +450,8 @@ Behaviour:
   `matchPreviousColumns`, `nestColumns` and the `withAlign` parameter with its fields.
 
 - [ ] **Step 1: Write the failing tests.** Replace the describe block "column format and cell
-  actions"; its cases are now covered by `column-form.test.ts`. Delete the `withAlign` test in
-  `src/core/editor.test.ts`. Let `mountPlain` read the schema of both forms (concatenated).
+      actions"; its cases are now covered by `column-form.test.ts`. Delete the `withAlign` test in
+      `src/core/editor.test.ts`. Let `mountPlain` read the schema of both forms (concatenated).
 
 ```ts
 describe("hoc-devices-card-editor columns", () => {
@@ -448,7 +476,9 @@ describe("hoc-devices-card-editor columns", () => {
       await list().updateComplete;
     };
     await settle();
-    const all = (selector: string) => [...list().shadowRoot!.querySelectorAll<HTMLElement>(selector)];
+    const all = (selector: string) => [
+      ...list().shadowRoot!.querySelectorAll<HTMLElement>(selector),
+    ];
     const click = async (action: string, index = 0) => {
       all(`[data-action="${action}"]`)[index]!.click();
       await settle();
@@ -516,10 +546,10 @@ describe("hoc-devices-card-editor columns", () => {
 **Files:** Modify `docs/cards/hoc-devices-card.md`, `CHANGELOG.md`
 
 - [ ] **Step 1: Card doc.** In "Formats", add the `number` options `grouping` (text or `true` /
-  `false`, default `'`) and `abbreviate`, `unit` for `text`, and the format without `type`; extend the
-  YAML example. Describe the column view of the visual editor.
+      `false`, default `'`) and `abbreviate`, `unit` for `text`, and the format without `type`; extend the
+      YAML example. Describe the column view of the visual editor.
 - [ ] **Step 2: Changelog** under `[Unreleased]`: "Added" for abbreviation, free separator and
-  adjustments without `type`; "Changed" for the column view and, explicitly, that number columns
-  without `grouping` now show `'`.
+      adjustments without `type`; "Changed" for the column view and, explicitly, that number columns
+      without `grouping` now show `'`.
 - [ ] **Step 3: Run** `npm test && npx prettier --check .` — expected: PASS
 - [ ] **Step 4: Commit** `docs: describe the column view and the new format options`
