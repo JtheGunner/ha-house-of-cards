@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-12
+
 ### Added
 
 - `hoc-devices-card`: `abbreviate: true` in a `number` format writes values of 1000 and more as `12.5k`.
@@ -124,7 +126,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - Visual editors for all cards, English and German labels, and theme-variable styling for the classic dashboard and UI Lovelace Minimalist.
 - Warn-only documentation drift check for pull requests.
 
-[Unreleased]: https://github.com/JtheGunner/ha-house-of-cards/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/JtheGunner/ha-house-of-cards/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/JtheGunner/ha-house-of-cards/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/JtheGunner/ha-house-of-cards/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/JtheGunner/ha-house-of-cards/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JtheGunner/ha-house-of-cards/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/JtheGunner/ha-house-of-cards/compare/v0.3.0...v0.3.1
