@@ -6,6 +6,8 @@ import {
   parseColumnFormat,
   parseNumber,
   trend,
+  valueKind,
+  type ColumnFormat,
   type FormatConfig,
   type Trend,
 } from "./format";
@@ -26,7 +28,10 @@ export interface FieldSpec {
   align?: "left" | "center" | "right";
   /** Colour of the column title in tables: a colour name or any CSS colour. */
   title_color?: string;
-  /** How the value is written: number decimals, grouping and unit, plain text, or a date style. */
+  /**
+   * How the value is written: a number (decimals, grouping, abbreviation, unit), plain text (unit)
+   * or a date style. Without `type` the value stays as it is, adjusted by the options given.
+   */
   format?: FormatConfig;
   /** Action when a cell of this column is tapped. */
   tap_action?: CardAction;
@@ -231,6 +236,18 @@ function formatEntity(
   return { value: hass.formatEntityState?.(stateObj) ?? stateObj.state };
 }
 
+/** The unit a format puts on a value: none on a date, and none on a value that does not fit. */
+function unitOverride(
+  format: ColumnFormat,
+  raw: number | string,
+  fits: boolean,
+): string | undefined {
+  if (format.type === "date") return undefined;
+  // An unchanged value takes the unit even when its text stays as it was.
+  const applies = format.type === "auto" ? valueKind(raw) !== "date" : fits;
+  return applies ? format.unit : undefined;
+}
+
 export function buildFieldViews(
   hass: HomeAssistant,
   entities: ResolvedEntities,
@@ -256,10 +273,9 @@ export function buildFieldViews(
 
     const format = parseColumnFormat(spec.format);
     const formattedText = format ? formatValue(format, raw, hass.locale.language) : undefined;
-    if (format && formattedText !== undefined) {
-      formatted = { ...formatted, value: formattedText };
-      if (format.type === "number" && format.unit) formatted.unit = format.unit;
-    }
+    if (formattedText !== undefined) formatted = { ...formatted, value: formattedText };
+    const unit = format && unitOverride(format, raw, formattedText !== undefined);
+    if (unit) formatted = { ...formatted, unit };
 
     const tone = spec.attribute ? undefined : toneOf(spec.key, stateObj.state);
     const label =

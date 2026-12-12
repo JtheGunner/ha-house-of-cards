@@ -306,6 +306,32 @@ describe("buildFieldViews with a column format", () => {
     expect(view?.value).toBe("1.2k");
     expect(view).not.toHaveProperty("textual");
   });
+
+  it("keeps the abbreviation when unchanged only sets a unit", () => {
+    const [view] = views([entity("stars", "12500")], [{ key: "stars", format: { unit: "x" } }]);
+    expect(view).toMatchObject({ value: "12.5k", unit: "x" });
+  });
+
+  it("writes the number in full once unchanged sets a separator", () => {
+    const [view] = views([entity("stars", "12500")], [{ key: "stars", format: { grouping: "'" } }]);
+    expect(view?.value).toBe("12'500");
+  });
+
+  it("overrides the unit of a text format", () => {
+    const [view] = views(
+      [entity("stars", "7", { unit_of_measurement: "d" })],
+      [{ key: "stars", format: { type: "text", unit: "days" } }],
+    );
+    expect(view?.unit).toBe("days");
+  });
+
+  it("ignores a unit for a date left unchanged", () => {
+    const [view] = views(
+      [entity("latest_release", "2026-12-01")],
+      [{ key: "latest_release", format: { unit: "x" } }],
+    );
+    expect(view?.unit).toBeUndefined();
+  });
 });
 
 describe("accentColor", () => {
